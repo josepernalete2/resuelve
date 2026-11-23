@@ -1,0 +1,180 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// ENUMS
+// ==========================================
+
+enum CategoriaProducto {
+  ALIMENTOS
+  ASEO_LIMPIEZA
+  MASCOTAS
+}
+
+enum UnidadMedida {
+  KG
+  G
+  L
+  ML
+  UNIDAD
+  PAQUETE
+}
+
+enum EstadoRapido {
+  LLENO
+  MEDIO
+  BAJO
+}
+
+enum DificultadReceta {
+  BASICA
+  INTERMEDIA
+  ELABORADA
+}
+
+enum EpocaReceta {
+  DIARIO
+  NAVIDAD
+  SEMANA_SANTA
+  FAMILIAR
+}
+
+enum OrigenListaCompra {
+  STOCK_BAJO
+  RECETA
+  MANUAL
+}
+
+enum CategoriaGasto {
+  ALIMENTOS
+  ASEO_LIMPIEZA
+  MASCOTAS
+  MIXTO
+}
+
+// ==========================================
+// MODELOS
+// ==========================================
+
+model Hogar {
+  id                   String            @id @default(uuid())
+  nombre               String
+  cantidadPersonasBase Int               @default(1)
+  activarAseo          Boolean           @default(true)
+  activarMascotas      Boolean           @default(false)
+  monedaPrincipal      String            @default("USD")
+  tasaCambioReferencia Float             @default(1)
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+
+  productos            Producto[]
+  recetas              Receta[]
+  listaCompraItems     ListaCompraItem[]
+  gastos               Gasto[]
+
+  @@map("hogares")
+}
+
+model Producto {
+  id                   String             @id @default(uuid())
+  hogarId              String
+  nombre               String
+  categoria            CategoriaProducto
+  esComestible         Boolean
+  cantidadActual       Float
+  unidad               UnidadMedida
+  stockMinimo          Float
+  estadoRapido         EstadoRapido?
+  ultimoPrecioUnitario Float              @default(0)
+  updatedAt            DateTime           @updatedAt
+
+  hogar                Hogar              @relation(fields: [hogarId], references: [id], onDelete: Cascade)
+  recetaIngredientes   RecetaIngrediente[]
+  listaCompraItems     ListaCompraItem[]
+
+  @@unique([hogarId, nombre])
+  @@index([hogarId, categoria])
+  @@index([hogarId, esComestible])
+  @@map("productos")
+}
+
+model Receta {
+  id                 String              @id @default(uuid())
+  hogarId            String?
+  nombre             String
+  descripcion        String
+  dificultad         DificultadReceta
+  epoca              EpocaReceta
+  porcionesBase      Int
+  pasos              String[]
+  caloriasPorPorcion Int?
+  proteinas          Float?
+  carbos             Float?
+  grasas             Float?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+
+  hogar              Hogar?              @relation(fields: [hogarId], references: [id], onDelete: Cascade)
+  ingredientes       RecetaIngrediente[]
+
+  @@index([hogarId])
+  @@index([dificultad, epoca])
+  @@map("recetas")
+}
+
+model RecetaIngrediente {
+  id                String       @id @default(uuid())
+  recetaId          String
+  productoId        String?
+  nombreIngrediente String
+  cantidadRequerida Float
+  unidad            UnidadMedida
+
+  receta            Receta       @relation(fields: [recetaId], references: [id], onDelete: Cascade)
+  producto          Producto?    @relation(fields: [productoId], references: [id], onDelete: SetNull)
+
+  @@index([recetaId])
+  @@index([productoId])
+  @@index([nombreIngrediente])
+  @@map("receta_ingredientes")
+}
+
+model ListaCompraItem {
+  id                     String            @id @default(uuid())
+  hogarId                String
+  productoId             String
+  cantidadAComprar       Float
+  precioEstimadoUnitario Float             @default(0)
+  comprado               Boolean           @default(false)
+  origen                 OrigenListaCompra
+  createdAt              DateTime          @default(now())
+  updatedAt              DateTime          @updatedAt
+
+  hogar                  Hogar             @relation(fields: [hogarId], references: [id], onDelete: Cascade)
+  producto               Producto          @relation(fields: [productoId], references: [id], onDelete: Cascade)
+
+  @@index([hogarId, comprado])
+  @@index([productoId])
+  @@map("lista_compra_items")
+}
+
+model Gasto {
+  id         String         @id @default(uuid())
+  hogarId    String
+  fecha      DateTime       @default(now())
+  montoTotal Float
+  categoria  CategoriaGasto
+  detalle    Json
+
+  hogar      Hogar          @relation(fields: [hogarId], references: [id], onDelete: Cascade)
+
+  @@index([hogarId, fecha])
+  @@index([hogarId, categoria])
+  @@map("gastos")
+}
