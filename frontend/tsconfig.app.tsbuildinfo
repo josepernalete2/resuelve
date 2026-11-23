@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/components/layout.tsx","./src/components/nuevoproductomodal.tsx","./src/context/hogarcontext.tsx","./src/pages/configuracionpage.tsx","./src/pages/dashboardpage.tsx","./src/pages/despensapage.tsx","./src/pages/proximamentepage.tsx","./src/services/api.ts","./src/types/api.ts"],"version":"5.9.3"}

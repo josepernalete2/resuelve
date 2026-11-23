@@ -1,12 +1,36 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import Layout from './components/Layout';
+import { HogarProvider } from './context/HogarContext';
+import ConfiguracionPage from './pages/ConfiguracionPage';
+import DashboardPage from './pages/DashboardPage';
+import DespensaPage from './pages/DespensaPage';
+import ProximamentePage from './pages/ProximamentePage';
+
 export default function App() {
   return (
-    <main className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-900 p-6">
-      <div className="text-center space-y-2">
-        <h1 className="text-2xl font-bold">Resuelve v1.0 (Beta)</h1>
-        <p className="text-sm text-slate-600">
-          Frontend inicializado. Listo para la siguiente fase.
-        </p>
-      </div>
-    </main>
+    <HogarProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route element={<Layout />}>
+            <Route path="/" element={<DashboardPage />} />
+            <Route path="/despensa" element={<DespensaPage />} />
+            <Route
+              path="/recetas"
+              element={<ProximamentePage seccion="recetas" />}
+            />
+            <Route
+              path="/compras"
+              element={<ProximamentePage seccion="compras" />}
+            />
+            <Route
+              path="/gastos"
+              element={<ProximamentePage seccion="gastos" />}
+            />
+            <Route path="/configuracion" element={<ConfiguracionPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Route>
+        </Routes>
+      </BrowserRouter>
+    </HogarProvider>
   );
 }
