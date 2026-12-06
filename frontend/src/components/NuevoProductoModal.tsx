@@ -42,11 +42,16 @@ export default function NuevoProductoModal({
   const [unidad, setUnidad] = useState<UnidadMedida>('KG');
   const [stockMinimo, setStockMinimo] = useState('1');
   const [ultimoPrecioUnitario, setUltimoPrecioUnitario] = useState('0');
+  const [densidad, setDensidad] = useState('');
+  const [aliasesTexto, setAliasesTexto] = useState('');
   const [estadoRapido, setEstadoRapido] = useState<EstadoRapido>('LLENO');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const esNoComestible = categoria !== 'ALIMENTOS';
+  const soportaDensidad =
+    !esNoComestible &&
+    (unidad === 'KG' || unidad === 'G' || unidad === 'L' || unidad === 'ML');
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -58,6 +63,7 @@ export default function NuevoProductoModal({
     const cant = Number(cantidadActual);
     const min = Number(stockMinimo);
     const precio = Number(ultimoPrecioUnitario);
+    const dens = densidad.trim() !== '' ? Number(densidad) : undefined;
 
     if (Number.isNaN(cant) || cant < 0) {
       setError('La cantidad actual debe ser 0 o mayor.');
@@ -65,6 +71,10 @@ export default function NuevoProductoModal({
     }
     if (Number.isNaN(min) || min < 0) {
       setError('El stock mínimo debe ser 0 o mayor.');
+      return;
+    }
+    if (dens !== undefined && (Number.isNaN(dens) || dens <= 0)) {
+      setError('La densidad debe ser un número mayor a 0.');
       return;
     }
 
@@ -80,6 +90,11 @@ export default function NuevoProductoModal({
         stockMinimo: min,
         estadoRapido: esNoComestible ? estadoRapido : null,
         ultimoPrecioUnitario: Number.isNaN(precio) || precio < 0 ? 0 : precio,
+        ...(soportaDensidad && dens !== undefined ? { densidad: dens } : {}),
+        aliases: aliasesTexto
+          .split(',')
+          .map((a) => a.trim())
+          .filter(Boolean),
       });
       onClose();
     } catch (err) {
@@ -93,28 +108,28 @@ export default function NuevoProductoModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#2F2E2C]/40 backdrop-blur-[2px] p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-[2px] p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-nuevo-producto-titulo"
     >
-      <div className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl border border-[#E8E2D9] shadow-xl p-6 max-h-[90vh] overflow-y-auto">
+      <div className="bg-surface w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl border border-line shadow-xl p-6 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between mb-5">
           <div>
             <h2
               id="modal-nuevo-producto-titulo"
-              className="text-xl font-semibold text-[#2F2E2C]"
+              className="text-xl font-semibold text-ink"
             >
               Nuevo producto
             </h2>
-            <p className="text-xs text-[#6E6A63]">
+            <p className="text-xs text-muted">
               Agrégalo a tu despensa para llevar el control.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-xl text-[#6E6A63] hover:bg-[#FAF7F2] transition-colors"
+            className="p-2 rounded-xl text-muted hover:bg-cream transition-colors"
             aria-label="Cerrar"
           >
             <X className="w-5 h-5" />
@@ -122,14 +137,14 @@ export default function NuevoProductoModal({
         </div>
 
         {error && (
-          <div className="mb-4 px-3.5 py-2.5 rounded-xl bg-[#FDF2EE] border border-[#D97757]/30 text-sm text-[#C26344]">
+          <div className="mb-4 px-3.5 py-2.5 rounded-xl bg-terra-soft border border-terra/30 text-sm text-terra-dark">
             {error}
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-[#2F2E2C] mb-1.5">
+            <label className="block text-sm font-medium text-ink mb-1.5">
               Nombre del producto
             </label>
             <input
@@ -137,14 +152,14 @@ export default function NuevoProductoModal({
               value={nombre}
               onChange={(e) => setNombre(e.target.value)}
               placeholder="Ej. Caraotas negras, Café, Cloro..."
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#E8E2D9] text-sm focus:outline-none focus:border-[#5C7C5E] focus:bg-white transition-colors"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-cream border border-line text-sm focus:outline-none focus:border-sage focus:bg-surface transition-colors"
               autoFocus
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-sm font-medium text-[#2F2E2C] mb-1.5">
+              <label className="block text-sm font-medium text-ink mb-1.5">
                 Categoría
               </label>
               <select
@@ -152,7 +167,7 @@ export default function NuevoProductoModal({
                 onChange={(e) =>
                   setCategoria(e.target.value as CategoriaProducto)
                 }
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#E8E2D9] text-sm focus:outline-none focus:border-[#5C7C5E] focus:bg-white"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-cream border border-line text-sm focus:outline-none focus:border-sage focus:bg-surface"
               >
                 {categoriasDisponibles.map((cat) => (
                   <option key={cat} value={cat}>
@@ -163,13 +178,13 @@ export default function NuevoProductoModal({
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-[#2F2E2C] mb-1.5">
+              <label className="block text-sm font-medium text-ink mb-1.5">
                 Unidad
               </label>
               <select
                 value={unidad}
                 onChange={(e) => setUnidad(e.target.value as UnidadMedida)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#E8E2D9] text-sm focus:outline-none focus:border-[#5C7C5E] focus:bg-white"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-cream border border-line text-sm focus:outline-none focus:border-sage focus:bg-surface"
               >
                 {UNIDADES.map((u) => (
                   <option key={u.value} value={u.value}>
@@ -182,7 +197,7 @@ export default function NuevoProductoModal({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-sm font-medium text-[#2F2E2C] mb-1.5">
+              <label className="block text-sm font-medium text-ink mb-1.5">
                 Cantidad actual
               </label>
               <input
@@ -191,12 +206,12 @@ export default function NuevoProductoModal({
                 min="0"
                 value={cantidadActual}
                 onChange={(e) => setCantidadActual(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#E8E2D9] text-sm focus:outline-none focus:border-[#5C7C5E] focus:bg-white"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-cream border border-line text-sm focus:outline-none focus:border-sage focus:bg-surface"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-[#2F2E2C] mb-1.5">
+              <label className="block text-sm font-medium text-ink mb-1.5">
                 Stock mínimo
               </label>
               <input
@@ -205,13 +220,13 @@ export default function NuevoProductoModal({
                 min="0"
                 value={stockMinimo}
                 onChange={(e) => setStockMinimo(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#E8E2D9] text-sm focus:outline-none focus:border-[#5C7C5E] focus:bg-white"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-cream border border-line text-sm focus:outline-none focus:border-sage focus:bg-surface"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-[#2F2E2C] mb-1.5">
+            <label className="block text-sm font-medium text-ink mb-1.5">
               Precio unitario estimado (USD)
             </label>
             <input
@@ -220,13 +235,46 @@ export default function NuevoProductoModal({
               min="0"
               value={ultimoPrecioUnitario}
               onChange={(e) => setUltimoPrecioUnitario(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#E8E2D9] text-sm focus:outline-none focus:border-[#5C7C5E] focus:bg-white"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-cream border border-line text-sm focus:outline-none focus:border-sage focus:bg-surface"
             />
           </div>
 
+          <div>
+            <label className="block text-sm font-medium text-ink mb-1.5">
+              Otros nombres / aliases{' '}
+              <span className="text-xs text-muted font-normal">
+                (opcional, separados por comas)
+              </span>
+            </label>
+            <input
+              type="text"
+              value={aliasesTexto}
+              onChange={(e) => setAliasesTexto(e.target.value)}
+              placeholder="Ej. frijoles negros, harina de maíz..."
+              className="w-full px-3.5 py-2.5 rounded-xl bg-cream border border-line text-sm focus:outline-none focus:border-sage focus:bg-surface"
+            />
+          </div>
+
+          {soportaDensidad && (
+            <div>
+              <label className="block text-sm font-medium text-ink mb-1.5">
+                Densidad (g/ml) <span className="text-xs text-muted font-normal">(opcional, por defecto 1.0)</span>
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                min="0.01"
+                value={densidad}
+                onChange={(e) => setDensidad(e.target.value)}
+                placeholder="Ej. 0.92 para aceite, 0.59 para harina"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-cream border border-line text-sm focus:outline-none focus:border-sage focus:bg-surface"
+              />
+            </div>
+          )}
+
           {esNoComestible && (
             <div>
-              <label className="block text-sm font-medium text-[#2F2E2C] mb-1.5">
+              <label className="block text-sm font-medium text-ink mb-1.5">
                 Estado rápido inicial
               </label>
               <div className="grid grid-cols-3 gap-2">
@@ -238,9 +286,9 @@ export default function NuevoProductoModal({
                     className={`py-2 rounded-xl text-xs font-semibold border transition-colors ${
                       estadoRapido === est
                         ? est === 'BAJO'
-                          ? 'bg-[#FDF2EE] border-[#D97757] text-[#D97757]'
-                          : 'bg-[#EEF3EE] border-[#5C7C5E] text-[#5C7C5E]'
-                        : 'bg-[#FAF7F2] border-[#E8E2D9] text-[#6E6A63]'
+                          ? 'bg-terra-soft border-terra text-terra'
+                          : 'bg-sage-soft border-sage text-sage'
+                        : 'bg-cream border-line text-muted'
                     }`}
                   >
                     {est === 'LLENO'
@@ -258,14 +306,14 @@ export default function NuevoProductoModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2.5 rounded-xl text-sm font-medium text-[#6E6A63] hover:bg-[#FAF7F2] transition-colors"
+              className="px-4 py-2.5 rounded-xl text-sm font-medium text-muted hover:bg-cream transition-colors"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#D97757] hover:bg-[#C26344] text-white transition-colors disabled:opacity-60"
+              className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-terra hover:bg-terra-dark text-white transition-colors disabled:opacity-60"
             >
               {submitting ? 'Guardando...' : 'Agregar a despensa'}
             </button>

@@ -102,7 +102,14 @@ router.post(
     const personasRaw = req.body?.personas;
     const personas =
       personasRaw !== undefined ? Number(personasRaw) : undefined;
-    const resultado = await cocinarReceta(String(req.params.id), personas);
+    const reportadoPorId = req.body?.reportadoPorId
+      ? String(req.body.reportadoPorId)
+      : null;
+    const resultado = await cocinarReceta(
+      String(req.params.id),
+      personas,
+      reportadoPorId,
+    );
     res.json(resultado);
   }),
 );

@@ -31,16 +31,16 @@ export default function ProximamentePage({ seccion }: Props) {
 
   return (
     <div className="max-w-xl mx-auto py-8">
-      <div className="bg-white rounded-2xl border border-[#E8E2D9] p-8 text-center space-y-4">
-        <div className="w-14 h-14 mx-auto rounded-2xl bg-[#EEF3EE] text-[#5C7C5E] flex items-center justify-center">
+      <div className="bg-surface rounded-2xl border border-line p-8 text-center space-y-4">
+        <div className="w-14 h-14 mx-auto rounded-2xl bg-sage-soft text-sage flex items-center justify-center">
           <Icon className="w-7 h-7" />
         </div>
-        <h1 className="text-2xl font-semibold text-[#2F2E2C]">{titulo}</h1>
-        <p className="text-sm text-[#6E6A63] leading-relaxed">{descripcion}</p>
+        <h1 className="text-2xl font-semibold text-ink">{titulo}</h1>
+        <p className="text-sm text-muted leading-relaxed">{descripcion}</p>
         <div className="pt-2">
           <Link
             to="/despensa"
-            className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-[#5C7C5E] hover:bg-[#4A664C] text-white text-sm font-semibold transition-colors"
+            className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-sage hover:bg-sage-dark text-white text-sm font-semibold transition-colors"
           >
             Ir a la Despensa
           </Link>

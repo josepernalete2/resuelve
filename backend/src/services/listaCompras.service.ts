@@ -16,6 +16,8 @@ export interface AgregarItemListaInput {
   cantidadAComprar: number;
   precioEstimadoUnitario?: number;
   origen?: OrigenListaCompra;
+  reportadoPorId?: string | null;
+  nota?: string | null;
 }
 
 export interface ItemCompradoFinalizarInput {
@@ -34,6 +36,9 @@ export async function obtenerListaCompras() {
     },
     include: {
       producto: true,
+      reportadoPor: {
+        select: { id: true, nombre: true, avatarEmoji: true },
+      },
     },
     orderBy: [{ createdAt: 'asc' }],
   });
@@ -125,8 +130,15 @@ export async function agregarItemLista(input: AgregarItemListaInput) {
           3,
         ),
         precioEstimadoUnitario: precioEstimado,
+        ...(input.reportadoPorId ? { reportadoPorId: input.reportadoPorId } : {}),
+        ...(input.nota !== undefined
+          ? { nota: input.nota ? input.nota.trim() : null }
+          : {}),
       },
-      include: { producto: true },
+      include: {
+        producto: true,
+        reportadoPor: { select: { id: true, nombre: true, avatarEmoji: true } },
+      },
     });
   }
 
@@ -134,18 +146,24 @@ export async function agregarItemLista(input: AgregarItemListaInput) {
     data: {
       hogarId: hogar.id,
       productoId: producto.id,
+      reportadoPorId: input.reportadoPorId ?? null,
+      nota: input.nota ? input.nota.trim() : null,
       cantidadAComprar: redondear(input.cantidadAComprar, 3),
       precioEstimadoUnitario: precioEstimado,
       comprado: false,
       origen: input.origen ?? OrigenListaCompra.MANUAL,
     },
-    include: { producto: true },
+    include: {
+      producto: true,
+      reportadoPor: { select: { id: true, nombre: true, avatarEmoji: true } },
+    },
   });
 }
 
 export async function agregarFaltantesDeReceta(
   recetaId: string,
   personasParam?: number,
+  reportadoPorId?: string | null,
 ) {
   const hogar = await obtenerHogarActual();
   const personas = personasParam ?? hogar.cantidadPersonasBase;
@@ -201,6 +219,7 @@ export async function agregarFaltantesDeReceta(
         faltante.cantidadFaltante,
         faltante.unidad,
         producto.unidad,
+        producto.densidad,
       ) ?? faltante.cantidadFaltante;
 
     const item = await agregarItemLista({
@@ -208,6 +227,7 @@ export async function agregarFaltantesDeReceta(
       cantidadAComprar: redondear(Math.max(0.01, cantidadEnUnidadProducto), 3),
       precioEstimadoUnitario: producto.ultimoPrecioUnitario,
       origen: OrigenListaCompra.RECETA,
+      reportadoPorId: reportadoPorId ?? null,
     });
     itemsAgregados.push(item);
   }
@@ -255,7 +275,10 @@ export async function actualizarItemLista(
         : {}),
       ...(input.comprado !== undefined ? { comprado: input.comprado } : {}),
     },
-    include: { producto: true },
+    include: {
+      producto: true,
+      reportadoPor: { select: { id: true, nombre: true, avatarEmoji: true } },
+    },
   });
 }
 
@@ -267,14 +290,10 @@ export async function eliminarItemLista(id: string): Promise<void> {
   await prisma.listaCompraItem.delete({ where: { id } });
 }
 
-/**
- * Finaliza la compra en una transacción atómica de Prisma:
- * 1. Suma las cantidades compradas al inventario.
- * 2. Actualiza ultimoPrecioUnitario de cada producto.
- * 3. Crea el registro en Gasto con el detalle JSON de productos comprados.
- * 4. Elimina los ítems comprados de la lista de compras.
- */
-export async function finalizarCompra(itemsInput: ItemCompradoFinalizarInput[]) {
+export async function finalizarCompra(
+  itemsInput: ItemCompradoFinalizarInput[],
+  pagadoPorId?: string | null,
+) {
   if (!Array.isArray(itemsInput) || itemsInput.length === 0) {
     throw new AppError(
       400,
@@ -390,9 +409,13 @@ export async function finalizarCompra(itemsInput: ItemCompradoFinalizarInput[]) 
     const gasto = await tx.gasto.create({
       data: {
         hogarId: hogar.id,
+        pagadoPorId: pagadoPorId ?? null,
         montoTotal,
         categoria: categoriaGasto,
         detalle: detalleGasto as Prisma.InputJsonValue,
+      },
+      include: {
+        pagadoPor: { select: { id: true, nombre: true, avatarEmoji: true } },
       },
     });
 

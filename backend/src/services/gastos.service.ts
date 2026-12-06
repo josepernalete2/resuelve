@@ -2,6 +2,7 @@ import { CategoriaGasto, CategoriaProducto } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../utils/errors';
 import { redondear } from '../utils/units';
+import { obtenerFamiliaActual } from './familia.service';
 import { obtenerHogarActual } from './hogar.service';
 
 interface DetalleProductoGasto {
@@ -15,10 +16,13 @@ interface DetalleProductoGasto {
 }
 
 export async function obtenerGastosMes(anioParam?: number, mesParam?: number) {
-  const hogar = await obtenerHogarActual();
+  const [hogar, familia] = await Promise.all([
+    obtenerHogarActual(),
+    obtenerFamiliaActual(),
+  ]);
   const ahora = new Date();
   const anio = anioParam ?? ahora.getFullYear();
-  const mes = mesParam ?? ahora.getMonth() + 1; // 1-12
+  const mes = mesParam ?? ahora.getMonth() + 1;
 
   if (!Number.isInteger(anio) || anio < 2000 || anio > 2100) {
     throw new AppError(400, 'El año especificado no es válido.');
@@ -38,6 +42,11 @@ export async function obtenerGastosMes(anioParam?: number, mesParam?: number) {
         lt: finMes,
       },
     },
+    include: {
+      pagadoPor: {
+        select: { id: true, nombre: true, avatarEmoji: true, rol: true },
+      },
+    },
     orderBy: { fecha: 'desc' },
   });
 
@@ -47,10 +56,55 @@ export async function obtenerGastosMes(anioParam?: number, mesParam?: number) {
     MASCOTAS: 0,
   };
 
+  const mapaPorMiembro = new Map<
+    string,
+    {
+      miembroId: string | null;
+      nombre: string;
+      avatarEmoji: string;
+      totalUSD: number;
+      cantidadCompras: number;
+    }
+  >();
+
+  for (const m of familia.miembros) {
+    mapaPorMiembro.set(m.id, {
+      miembroId: m.id,
+      nombre: m.nombre,
+      avatarEmoji: m.avatarEmoji,
+      totalUSD: 0,
+      cantidadCompras: 0,
+    });
+  }
+
   let totalMes = 0;
 
   for (const gasto of gastos) {
     totalMes += gasto.montoTotal;
+
+    if (gasto.pagadoPor) {
+      const reg = mapaPorMiembro.get(gasto.pagadoPor.id) ?? {
+        miembroId: gasto.pagadoPor.id,
+        nombre: gasto.pagadoPor.nombre,
+        avatarEmoji: gasto.pagadoPor.avatarEmoji,
+        totalUSD: 0,
+        cantidadCompras: 0,
+      };
+      reg.totalUSD = redondear(reg.totalUSD + gasto.montoTotal, 2);
+      reg.cantidadCompras += 1;
+      mapaPorMiembro.set(gasto.pagadoPor.id, reg);
+    } else {
+      const regComun = mapaPorMiembro.get('sin-asignar') ?? {
+        miembroId: null,
+        nombre: 'Fondo común del hogar',
+        avatarEmoji: '🏠',
+        totalUSD: 0,
+        cantidadCompras: 0,
+      };
+      regComun.totalUSD = redondear(regComun.totalUSD + gasto.montoTotal, 2);
+      regComun.cantidadCompras += 1;
+      mapaPorMiembro.set('sin-asignar', regComun);
+    }
 
     if (gasto.categoria !== CategoriaGasto.MIXTO) {
       totalesPorCategoria[gasto.categoria as CategoriaProducto] +=
@@ -76,6 +130,10 @@ export async function obtenerGastosMes(anioParam?: number, mesParam?: number) {
   );
   totalesPorCategoria.MASCOTAS = redondear(totalesPorCategoria.MASCOTAS, 2);
 
+  const gastosPorMiembro = Array.from(mapaPorMiembro.values()).sort(
+    (a, b) => b.totalUSD - a.totalUSD,
+  );
+
   return {
     anio,
     mes,
@@ -84,6 +142,7 @@ export async function obtenerGastosMes(anioParam?: number, mesParam?: number) {
     totalMes,
     totalMesMonedaLocal: redondear(totalMes * hogar.tasaCambioReferencia, 2),
     totalesPorCategoria,
+    gastosPorMiembro,
     cantidadRegistros: gastos.length,
     gastos,
   };

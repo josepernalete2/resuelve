@@ -10,6 +10,11 @@ import {
 import { prisma } from '../lib/prisma';
 import { AppError } from '../utils/errors';
 import {
+  buscarMejorProductoParaIngrediente,
+  sugerirSustitutosDeterministas,
+  type TipoCoincidencia,
+} from '../utils/matching';
+import {
   convertirCantidad,
   normalizarNombre,
   redondear,
@@ -27,6 +32,7 @@ export interface IngredienteInput {
   nombreIngrediente: string;
   cantidadRequerida: number;
   unidad: UnidadMedida;
+  sustitutos?: string[];
 }
 
 export interface CrearRecetaInput {
@@ -56,6 +62,8 @@ export interface DetalleIngredienteEvaluado {
   unidad: UnidadMedida;
   unidadCompatible: boolean;
   disponible: boolean;
+  tipoCoincidencia?: TipoCoincidencia | null;
+  sustitutosSugeridos: string[];
 }
 
 export interface SugerenciaReceta {
@@ -163,9 +171,6 @@ export async function crearReceta(input: CrearRecetaInput) {
   const productosComestibles = await prisma.producto.findMany({
     where: { hogarId: hogar.id, esComestible: true },
   });
-  const porNombre = new Map<string, Producto>(
-    productosComestibles.map((p) => [normalizarNombre(p.nombre), p]),
-  );
 
   return prisma.receta.create({
     data: {
@@ -182,15 +187,21 @@ export async function crearReceta(input: CrearRecetaInput) {
       grasas: input.grasas ?? null,
       ingredientes: {
         create: input.ingredientes.map((ing) => {
-          const normalizado = normalizarNombre(ing.nombreIngrediente);
-          const productoVinculado = ing.productoId
-            ? ing.productoId
-            : (porNombre.get(normalizado)?.id ?? null);
+          const match = buscarMejorProductoParaIngrediente(
+            {
+              productoId: ing.productoId,
+              nombreIngrediente: ing.nombreIngrediente,
+            },
+            productosComestibles,
+          );
           return {
-            productoId: productoVinculado,
-            nombreIngrediente: normalizado,
+            productoId: ing.productoId ?? match?.producto.id ?? null,
+            nombreIngrediente: normalizarNombre(ing.nombreIngrediente),
             cantidadRequerida: redondear(ing.cantidadRequerida, 3),
             unidad: ing.unidad,
+            sustitutos: Array.isArray(ing.sustitutos)
+              ? ing.sustitutos.map((s) => s.trim()).filter(Boolean)
+              : [],
           };
         }),
       },
@@ -204,7 +215,10 @@ export async function crearReceta(input: CrearRecetaInput) {
 export async function actualizarReceta(id: string, input: ActualizarRecetaInput) {
   const actual = await obtenerRecetaPorId(id);
 
-  if (input.dificultad && !Object.values(DificultadReceta).includes(input.dificultad)) {
+  if (
+    input.dificultad &&
+    !Object.values(DificultadReceta).includes(input.dificultad)
+  ) {
     throw new AppError(400, 'Dificultad de receta inválida.');
   }
   if (input.epoca && !Object.values(EpocaReceta).includes(input.epoca)) {
@@ -225,6 +239,7 @@ export async function actualizarReceta(id: string, input: ActualizarRecetaInput)
           nombreIngrediente: string;
           cantidadRequerida: number;
           unidad: UnidadMedida;
+          sustitutos: string[];
         }>;
       }
     | undefined;
@@ -235,22 +250,25 @@ export async function actualizarReceta(id: string, input: ActualizarRecetaInput)
     const productosComestibles = await prisma.producto.findMany({
       where: { hogarId: hogar.id, esComestible: true },
     });
-    const porNombre = new Map<string, Producto>(
-      productosComestibles.map((p) => [normalizarNombre(p.nombre), p]),
-    );
 
     ingredientesUpdate = {
       deleteMany: {},
       create: input.ingredientes.map((ing) => {
-        const normalizado = normalizarNombre(ing.nombreIngrediente);
-        const productoVinculado = ing.productoId
-          ? ing.productoId
-          : (porNombre.get(normalizado)?.id ?? null);
+        const match = buscarMejorProductoParaIngrediente(
+          {
+            productoId: ing.productoId,
+            nombreIngrediente: ing.nombreIngrediente,
+          },
+          productosComestibles,
+        );
         return {
-          productoId: productoVinculado,
-          nombreIngrediente: normalizado,
+          productoId: ing.productoId ?? match?.producto.id ?? null,
+          nombreIngrediente: normalizarNombre(ing.nombreIngrediente),
           cantidadRequerida: redondear(ing.cantidadRequerida, 3),
           unidad: ing.unidad,
+          sustitutos: Array.isArray(ing.sustitutos)
+            ? ing.sustitutos.map((s) => s.trim()).filter(Boolean)
+            : [],
         };
       }),
     };
@@ -292,31 +310,36 @@ export async function eliminarReceta(id: string): Promise<void> {
 
 /**
  * Motor mecánico y 100% determinista de evaluación de una receta contra
- * el inventario comestible del hogar.
+ * el inventario comestible del hogar (soporta densidad, aliases, plurales,
+ * sinónimos venezolanos y fuzzy matching).
  */
 export function evaluarRecetaContraInventario(
   receta: Receta & { ingredientes: RecetaIngrediente[] },
   productosComestibles: Producto[],
   personas: number,
 ): SugerenciaReceta {
-  const porId = new Map<string, Producto>(
-    productosComestibles.map((p) => [p.id, p]),
-  );
-  const porNombre = new Map<string, Producto>(
-    productosComestibles.map((p) => [normalizarNombre(p.nombre), p]),
-  );
-
   const factorEscala = personas / receta.porcionesBase;
 
   const detalleIngredientes: DetalleIngredienteEvaluado[] =
     receta.ingredientes.map((ing) => {
-      const cantidadRequerida = redondear(ing.cantidadRequerida * factorEscala, 3);
+      const cantidadRequerida = redondear(
+        ing.cantidadRequerida * factorEscala,
+        3,
+      );
+      const sustitutosSugeridos = sugerirSustitutosDeterministas(
+        ing.nombreIngrediente,
+        ing.sustitutos,
+      );
 
-      const producto =
-        (ing.productoId ? porId.get(ing.productoId) : undefined) ??
-        porNombre.get(normalizarNombre(ing.nombreIngrediente));
+      const match = buscarMejorProductoParaIngrediente(
+        {
+          productoId: ing.productoId,
+          nombreIngrediente: ing.nombreIngrediente,
+        },
+        productosComestibles,
+      );
 
-      if (!producto) {
+      if (!match) {
         return {
           ingredienteId: ing.id,
           productoId: ing.productoId,
@@ -328,13 +351,17 @@ export function evaluarRecetaContraInventario(
           unidad: ing.unidad,
           unidadCompatible: true,
           disponible: false,
+          tipoCoincidencia: null,
+          sustitutosSugeridos,
         };
       }
 
+      const { producto, tipo } = match;
       const convertido = convertirCantidad(
         producto.cantidadActual,
         producto.unidad,
         ing.unidad,
+        producto.densidad,
       );
 
       if (convertido === null) {
@@ -349,6 +376,8 @@ export function evaluarRecetaContraInventario(
           unidad: ing.unidad,
           unidadCompatible: false,
           disponible: false,
+          tipoCoincidencia: tipo,
+          sustitutosSugeridos,
         };
       }
 
@@ -369,6 +398,8 @@ export function evaluarRecetaContraInventario(
         unidad: ing.unidad,
         unidadCompatible: true,
         disponible: cantidadFaltante <= 0,
+        tipoCoincidencia: tipo,
+        sustitutosSugeridos,
       };
     });
 
@@ -409,7 +440,10 @@ export async function obtenerSugerenciasRecetas(personasParam?: number) {
   const personas = personasParam ?? hogar.cantidadPersonasBase;
 
   if (!Number.isInteger(personas) || personas < 1) {
-    throw new AppError(400, 'El parámetro personas debe ser un entero mayor o igual a 1.');
+    throw new AppError(
+      400,
+      'El parámetro personas debe ser un entero mayor o igual a 1.',
+    );
   }
 
   const [productosComestibles, recetas] = await Promise.all([
@@ -451,8 +485,9 @@ export async function obtenerSugerenciasRecetas(personasParam?: number) {
     hogarPersonasBase: hogar.cantidadPersonasBase,
     totalRecetas: sugerencias.length,
     resumen: {
-      listasParaCocinar: sugerencias.filter((s) => s.estado === 'LISTA_PARA_COCINAR')
-        .length,
+      listasParaCocinar: sugerencias.filter(
+        (s) => s.estado === 'LISTA_PARA_COCINAR',
+      ).length,
       casiListas: sugerencias.filter((s) => s.estado === 'CASI_LISTA').length,
       faltanIngredientes: sugerencias.filter(
         (s) => s.estado === 'FALTAN_INGREDIENTES',
@@ -462,12 +497,19 @@ export async function obtenerSugerenciasRecetas(personasParam?: number) {
   };
 }
 
-export async function cocinarReceta(recetaId: string, personasParam?: number) {
+export async function cocinarReceta(
+  recetaId: string,
+  personasParam?: number,
+  reportadoPorId?: string | null,
+) {
   const hogar = await obtenerHogarActual();
   const personas = personasParam ?? hogar.cantidadPersonasBase;
 
   if (!Number.isInteger(personas) || personas < 1) {
-    throw new AppError(400, 'La cantidad de personas debe ser un entero mayor o igual a 1.');
+    throw new AppError(
+      400,
+      'La cantidad de personas debe ser un entero mayor o igual a 1.',
+    );
   }
 
   return prisma.$transaction(async (tx) => {
@@ -480,16 +522,9 @@ export async function cocinarReceta(recetaId: string, personasParam?: number) {
       throw new AppError(404, 'Receta no encontrada.');
     }
 
-    const productosComestibles = await tx.producto.findMany({
+    let productosComestibles = await tx.producto.findMany({
       where: { hogarId: hogar.id, esComestible: true },
     });
-
-    const porId = new Map<string, Producto>(
-      productosComestibles.map((p) => [p.id, p]),
-    );
-    const porNombre = new Map<string, Producto>(
-      productosComestibles.map((p) => [normalizarNombre(p.nombre), p]),
-    );
 
     const factorEscala = personas / receta.porcionesBase;
     const descuentos: Array<{
@@ -507,11 +542,15 @@ export async function cocinarReceta(recetaId: string, personasParam?: number) {
     }> = [];
 
     for (const ing of receta.ingredientes) {
-      const producto =
-        (ing.productoId ? porId.get(ing.productoId) : undefined) ??
-        porNombre.get(normalizarNombre(ing.nombreIngrediente));
+      const match = buscarMejorProductoParaIngrediente(
+        {
+          productoId: ing.productoId,
+          nombreIngrediente: ing.nombreIngrediente,
+        },
+        productosComestibles,
+      );
 
-      if (!producto) {
+      if (!match) {
         ingredientesNoDescontados.push({
           nombreIngrediente: ing.nombreIngrediente,
           motivo: 'Producto no encontrado en el inventario comestible.',
@@ -519,12 +558,14 @@ export async function cocinarReceta(recetaId: string, personasParam?: number) {
         continue;
       }
 
+      const { producto } = match;
       const cantidadRequeridaEnUnidadIngrediente =
         ing.cantidadRequerida * factorEscala;
       const cantidadADescontar = convertirCantidad(
         cantidadRequeridaEnUnidadIngrediente,
         ing.unidad,
         producto.unidad,
+        producto.densidad,
       );
 
       if (cantidadADescontar === null) {
@@ -546,9 +587,9 @@ export async function cocinarReceta(recetaId: string, personasParam?: number) {
         data: { cantidadActual: stockNuevo },
       });
 
-      // Mantener sincronizado el mapa por si la receta repite el mismo producto
-      porId.set(actualizado.id, actualizado);
-      porNombre.set(normalizarNombre(actualizado.nombre), actualizado);
+      productosComestibles = productosComestibles.map((p) =>
+        p.id === actualizado.id ? actualizado : p,
+      );
 
       descuentos.push({
         productoId: actualizado.id,
@@ -559,7 +600,11 @@ export async function cocinarReceta(recetaId: string, personasParam?: number) {
         stockNuevo,
       });
 
-      const alerta = await verificarYAgregarStockBajo(tx, actualizado);
+      const alerta = await verificarYAgregarStockBajo(
+        tx,
+        actualizado,
+        reportadoPorId,
+      );
       if (alerta) {
         alertasListaCompra.push(alerta);
       }

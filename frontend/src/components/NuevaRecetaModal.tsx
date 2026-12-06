@@ -140,21 +140,21 @@ export default function NuevaRecetaModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#2F2E2C]/45 backdrop-blur-[2px] p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-[2px] p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-nueva-receta-titulo"
     >
-      <div className="bg-white w-full sm:max-w-2xl rounded-t-3xl sm:rounded-2xl border border-[#E8E2D9] shadow-xl max-h-[92vh] flex flex-col overflow-hidden">
-        <div className="px-6 py-4 border-b border-[#E8E2D9] flex items-center justify-between">
+      <div className="bg-surface w-full sm:max-w-2xl rounded-t-3xl sm:rounded-2xl border border-line shadow-xl max-h-[92vh] flex flex-col overflow-hidden">
+        <div className="px-6 py-4 border-b border-line flex items-center justify-between">
           <div>
             <h2
               id="modal-nueva-receta-titulo"
-              className="text-xl font-semibold text-[#2F2E2C]"
+              className="text-xl font-semibold text-ink"
             >
               Nueva receta familiar
             </h2>
-            <p className="text-xs text-[#6E6A63]">
+            <p className="text-xs text-muted">
               Guárdala en tu libreta para que se cruce automáticamente con tu
               despensa.
             </p>
@@ -163,7 +163,7 @@ export default function NuevaRecetaModal({
             type="button"
             onClick={onClose}
             aria-label="Cerrar"
-            className="p-2 rounded-xl text-[#6E6A63] hover:bg-[#FAF7F2]"
+            className="p-2 rounded-xl text-muted hover:bg-cream"
           >
             <X className="w-5 h-5" />
           </button>
@@ -174,7 +174,7 @@ export default function NuevaRecetaModal({
           className="flex-1 overflow-y-auto px-6 py-5 space-y-5"
         >
           {error && (
-            <div className="p-3 rounded-xl bg-[#FDF2EE] border border-[#D97757]/30 text-sm text-[#C26344]">
+            <div className="p-3 rounded-xl bg-terra-soft border border-terra/30 text-sm text-terra-dark">
               {error}
             </div>
           )}
@@ -189,7 +189,7 @@ export default function NuevaRecetaModal({
                 value={nombre}
                 onChange={(e) => setNombre(e.target.value)}
                 placeholder="Ej. Pabellón criollo, Sopa de pollo..."
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#E8E2D9] text-sm focus:outline-none focus:border-[#5C7C5E] focus:bg-white"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-cream border border-line text-sm focus:outline-none focus:border-sage focus:bg-surface"
               />
             </div>
 
@@ -202,7 +202,7 @@ export default function NuevaRecetaModal({
                 value={descripcion}
                 onChange={(e) => setDescripcion(e.target.value)}
                 placeholder="Un plato casero rendidor para el almuerzo..."
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#E8E2D9] text-sm focus:outline-none focus:border-[#5C7C5E] focus:bg-white"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-cream border border-line text-sm focus:outline-none focus:border-sage focus:bg-surface"
               />
             </div>
 
@@ -216,7 +216,7 @@ export default function NuevaRecetaModal({
                   onChange={(e) =>
                     setDificultad(e.target.value as DificultadReceta)
                   }
-                  className="w-full px-3 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#E8E2D9] text-sm"
+                  className="w-full px-3 py-2.5 rounded-xl bg-cream border border-line text-sm"
                 >
                   <option value="BASICA">Básica</option>
                   <option value="INTERMEDIA">Intermedia</option>
@@ -229,7 +229,7 @@ export default function NuevaRecetaModal({
                 <select
                   value={epoca}
                   onChange={(e) => setEpoca(e.target.value as EpocaReceta)}
-                  className="w-full px-3 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#E8E2D9] text-sm"
+                  className="w-full px-3 py-2.5 rounded-xl bg-cream border border-line text-sm"
                 >
                   <option value="DIARIO">Diario</option>
                   <option value="FAMILIAR">Familiar</option>
@@ -247,7 +247,7 @@ export default function NuevaRecetaModal({
                   min="1"
                   value={porcionesBase}
                   onChange={(e) => setPorcionesBase(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#E8E2D9] text-sm"
+                  className="w-full px-3 py-2.5 rounded-xl bg-cream border border-line text-sm"
                 />
               </div>
             </div>
@@ -256,13 +256,13 @@ export default function NuevaRecetaModal({
           {/* Ingredientes */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-[#2F2E2C]">
+              <h3 className="text-sm font-semibold text-ink">
                 Ingredientes
               </h3>
               <button
                 type="button"
                 onClick={agregarIngrediente}
-                className="text-xs font-semibold text-[#5C7C5E] inline-flex items-center gap-1 hover:underline"
+                className="text-xs font-semibold text-sage inline-flex items-center gap-1 hover:underline"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Agregar ingrediente
@@ -273,12 +273,12 @@ export default function NuevaRecetaModal({
               {ingredientes.map((ing, idx) => (
                 <div
                   key={idx}
-                  className="p-3 rounded-xl bg-[#FAF7F2] border border-[#E8E2D9] grid grid-cols-1 sm:grid-cols-12 gap-2 items-center"
+                  className="p-3 rounded-xl bg-cream border border-line grid grid-cols-1 sm:grid-cols-12 gap-2 items-center"
                 >
                   <select
                     value={ing.productoId}
                     onChange={(e) => handleSelectProducto(idx, e.target.value)}
-                    className="sm:col-span-4 px-2.5 py-2 rounded-lg bg-white border border-[#E8E2D9] text-xs"
+                    className="sm:col-span-4 px-2.5 py-2 rounded-lg bg-surface border border-line text-xs"
                   >
                     <option value="">Otro / escribir nombre</option>
                     {productosComestibles.map((p) => (
@@ -297,7 +297,7 @@ export default function NuevaRecetaModal({
                       })
                     }
                     placeholder="Nombre ingrediente"
-                    className="sm:col-span-3 px-2.5 py-2 rounded-lg bg-white border border-[#E8E2D9] text-xs"
+                    className="sm:col-span-3 px-2.5 py-2 rounded-lg bg-surface border border-line text-xs"
                   />
 
                   <input
@@ -311,7 +311,7 @@ export default function NuevaRecetaModal({
                       })
                     }
                     placeholder="Cant."
-                    className="sm:col-span-2 px-2.5 py-2 rounded-lg bg-white border border-[#E8E2D9] text-xs"
+                    className="sm:col-span-2 px-2.5 py-2 rounded-lg bg-surface border border-line text-xs"
                   />
 
                   <select
@@ -321,7 +321,7 @@ export default function NuevaRecetaModal({
                         unidad: e.target.value as UnidadMedida,
                       })
                     }
-                    className="sm:col-span-2 px-2 py-2 rounded-lg bg-white border border-[#E8E2D9] text-xs"
+                    className="sm:col-span-2 px-2 py-2 rounded-lg bg-surface border border-line text-xs"
                   >
                     {UNIDADES.map((u) => (
                       <option key={u} value={u}>
@@ -335,7 +335,7 @@ export default function NuevaRecetaModal({
                     disabled={ingredientes.length <= 1}
                     onClick={() => quitarIngrediente(idx)}
                     aria-label="Quitar ingrediente"
-                    className="sm:col-span-1 p-1.5 text-[#6E6A63] hover:text-[#D97757] disabled:opacity-30 justify-self-end"
+                    className="sm:col-span-1 p-1.5 text-muted hover:text-terra disabled:opacity-30 justify-self-end"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -347,13 +347,13 @@ export default function NuevaRecetaModal({
           {/* Pasos */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-[#2F2E2C]">
+              <h3 className="text-sm font-semibold text-ink">
                 Pasos de preparación
               </h3>
               <button
                 type="button"
                 onClick={() => setPasos((prev) => [...prev, ''])}
-                className="text-xs font-semibold text-[#5C7C5E] inline-flex items-center gap-1 hover:underline"
+                className="text-xs font-semibold text-sage inline-flex items-center gap-1 hover:underline"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Agregar paso
@@ -363,7 +363,7 @@ export default function NuevaRecetaModal({
             <div className="space-y-2">
               {pasos.map((paso, idx) => (
                 <div key={idx} className="flex items-center gap-2">
-                  <span className="text-xs font-semibold text-[#5C7C5E] w-5 text-right shrink-0">
+                  <span className="text-xs font-semibold text-sage w-5 text-right shrink-0">
                     {idx + 1}.
                   </span>
                   <input
@@ -375,7 +375,7 @@ export default function NuevaRecetaModal({
                       )
                     }
                     placeholder={`Describe el paso ${idx + 1}...`}
-                    className="flex-1 px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#E8E2D9] text-sm focus:outline-none focus:border-[#5C7C5E] focus:bg-white"
+                    className="flex-1 px-3 py-2 rounded-xl bg-cream border border-line text-sm focus:outline-none focus:border-sage focus:bg-surface"
                   />
                   {pasos.length > 1 && (
                     <button
@@ -383,7 +383,7 @@ export default function NuevaRecetaModal({
                       onClick={() =>
                         setPasos((prev) => prev.filter((_, i) => i !== idx))
                       }
-                      className="p-1.5 text-[#6E6A63] hover:text-[#D97757]"
+                      className="p-1.5 text-muted hover:text-terra"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -393,18 +393,18 @@ export default function NuevaRecetaModal({
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-[#E8E2D9]">
+          <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-line">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2.5 rounded-xl text-sm font-medium text-[#6E6A63] hover:bg-[#FAF7F2]"
+              className="px-4 py-2.5 rounded-xl text-sm font-medium text-muted hover:bg-cream"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#D97757] hover:bg-[#C26344] text-white transition-colors disabled:opacity-60"
+              className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-terra hover:bg-terra-dark text-white transition-colors disabled:opacity-60"
             >
               {submitting ? 'Guardando...' : 'Guardar receta'}
             </button>

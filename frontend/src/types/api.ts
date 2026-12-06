@@ -12,6 +12,8 @@ export type EpocaReceta = 'DIARIO' | 'NAVIDAD' | 'SEMANA_SANTA' | 'FAMILIAR';
 
 export type OrigenListaCompra = 'STOCK_BAJO' | 'RECETA' | 'MANUAL';
 
+export type RolMiembro = 'PRINCIPAL' | 'MIEMBRO';
+
 export type EstadoDisponibilidadReceta =
   | 'LISTA_PARA_COCINAR'
   | 'CASI_LISTA'
@@ -20,6 +22,7 @@ export type EstadoDisponibilidadReceta =
 export interface Hogar {
   id: string;
   nombre: string;
+  codigoInvitacion?: string | null;
   cantidadPersonasBase: number;
   activarAseo: boolean;
   activarMascotas: boolean;
@@ -38,6 +41,49 @@ export interface ActualizarHogarPayload {
   tasaCambioReferencia?: number;
 }
 
+export interface MiembroHogar {
+  id: string;
+  hogarId: string;
+  authUserId: string | null;
+  email: string | null;
+  nombre: string;
+  avatarEmoji: string;
+  rol: RolMiembro;
+  alergias: string[];
+  noLeGusta: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface FamiliaResponse {
+  hogarId: string;
+  hogarNombre: string;
+  codigoInvitacion: string;
+  miembros: MiembroHogar[];
+}
+
+export interface CrearMiembroPayload {
+  nombre: string;
+  email?: string | null;
+  authUserId?: string | null;
+  avatarEmoji?: string;
+  alergias?: string[];
+  noLeGusta?: string[];
+}
+
+export interface InvitacionInfoResponse {
+  hogarId: string;
+  hogarNombre: string;
+  codigoInvitacion: string;
+  anfitrionPrincipal: string;
+  miembrosActuales: Array<{
+    id: string;
+    nombre: string;
+    avatarEmoji: string;
+    rol: RolMiembro;
+  }>;
+}
+
 export interface Producto {
   id: string;
   hogarId: string;
@@ -49,6 +95,8 @@ export interface Producto {
   stockMinimo: number;
   estadoRapido: EstadoRapido | null;
   ultimoPrecioUnitario: number;
+  densidad: number | null;
+  aliases: string[];
   updatedAt: string;
 }
 
@@ -61,18 +109,30 @@ export interface CrearProductoPayload {
   stockMinimo: number;
   estadoRapido?: EstadoRapido | null;
   ultimoPrecioUnitario?: number;
+  densidad?: number | null;
+  aliases?: string[];
+  reportadoPorId?: string | null;
 }
 
 export interface AjustarProductoPayload {
   delta?: number;
   cantidadActual?: number;
   estadoRapido?: EstadoRapido | null;
+  reportadoPorId?: string | null;
+}
+
+export interface ResumenMiembroBasico {
+  id: string;
+  nombre: string;
+  avatarEmoji: string;
 }
 
 export interface ListaCompraItemBasico {
   id: string;
   hogarId: string;
   productoId: string;
+  reportadoPorId?: string | null;
+  nota?: string | null;
   cantidadAComprar: number;
   precioEstimadoUnitario: number;
   comprado: boolean;
@@ -81,6 +141,7 @@ export interface ListaCompraItemBasico {
 
 export interface ListaCompraItemConProducto extends ListaCompraItemBasico {
   producto: Producto;
+  reportadoPor?: ResumenMiembroBasico | null;
   subtotalEstimado: number;
 }
 
@@ -98,6 +159,8 @@ export interface AgregarItemListaPayload {
   cantidadAComprar: number;
   precioEstimadoUnitario?: number;
   origen?: OrigenListaCompra;
+  reportadoPorId?: string | null;
+  nota?: string | null;
 }
 
 export interface ItemCompradoFinalizarPayload {
@@ -124,6 +187,7 @@ export interface RecetaIngrediente {
   nombreIngrediente: string;
   cantidadRequerida: number;
   unidad: UnidadMedida;
+  sustitutos?: string[];
 }
 
 export interface Receta {
@@ -150,6 +214,7 @@ export interface CrearRecetaPayload {
     nombreIngrediente: string;
     cantidadRequerida: number;
     unidad: UnidadMedida;
+    sustitutos?: string[];
   }>;
 }
 
@@ -164,6 +229,8 @@ export interface DetalleIngredienteEvaluado {
   unidad: UnidadMedida;
   unidadCompatible: boolean;
   disponible: boolean;
+  tipoCoincidencia?: string | null;
+  sustitutosSugeridos?: string[];
 }
 
 export interface SugerenciaReceta {
@@ -232,10 +299,20 @@ export interface DetalleProductoGasto {
 export interface GastoRegistro {
   id: string;
   hogarId: string;
+  pagadoPorId?: string | null;
+  pagadoPor?: ResumenMiembroBasico | null;
   fecha: string;
   montoTotal: number;
   categoria: CategoriaGasto;
   detalle: DetalleProductoGasto[];
+}
+
+export interface GastoPorMiembroResumen {
+  miembroId: string | null;
+  nombre: string;
+  avatarEmoji: string;
+  totalUSD: number;
+  cantidadCompras: number;
 }
 
 export interface GastosMesResponse {
@@ -246,6 +323,57 @@ export interface GastosMesResponse {
   totalMes: number;
   totalMesMonedaLocal: number;
   totalesPorCategoria: Record<CategoriaProducto, number>;
+  gastosPorMiembro: GastoPorMiembroResumen[];
   cantidadRegistros: number;
   gastos: GastoRegistro[];
+}
+
+export interface DiagnosticoAgenteResponse {
+  personas: number;
+  resumenInventario: {
+    totalProductos: number;
+    comestibles: number;
+    enAlerta: number;
+    itemsEnListaCompras: number;
+    presupuestoPendienteUSD: number;
+  };
+  recetasListas: Array<{
+    id: string;
+    nombre: string;
+    dificultad: DificultadReceta;
+    porcionesSolicitadas: number;
+  }>;
+  comprasEstrategicas: Array<{
+    ingrediente: string;
+    productoId: string | null;
+    cantidadTotalSugerida: number;
+    unidad: string;
+    costoEstimadoUSD: number;
+    recetasQueDesbloquea: string[];
+  }>;
+  alertasFamiliares: Array<{
+    recetaId: string;
+    recetaNombre: string;
+    ingrediente: string;
+    miembroNombre: string;
+    miembroEmoji: string;
+    tipo: 'ALERGIA' | 'NO_LE_GUSTA';
+    sustitutosSugeridos: string[];
+  }>;
+  gastosResumen: {
+    totalMesUSD: number;
+    totalMesLocal: number;
+    gastosPorMiembro: GastoPorMiembroResumen[];
+  };
+}
+
+export interface RespuestaChatAgente {
+  respuesta: string;
+  tarjetas?: Array<{
+    titulo: string;
+    subtitulo: string;
+    etiqueta?: string;
+    rutaDestino?: string;
+  }>;
+  sugerenciasPregunta: string[];
 }

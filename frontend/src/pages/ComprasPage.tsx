@@ -2,12 +2,19 @@ import {
   CheckCircle2,
   PawPrint,
   Plus,
+  Share2,
   ShoppingBasket,
   Sparkles,
   Trash2,
   UtensilsCrossed,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+} from 'react';
 import { useHogar } from '../context/HogarContext';
 import { api } from '../services/api';
 import type {
@@ -40,7 +47,7 @@ interface EdicionItem {
 }
 
 export default function ComprasPage() {
-  const { hogar } = useHogar();
+  const { hogar, miembros, miembroActivo } = useHogar();
   const [lista, setLista] = useState<ListaComprasResponse | null>(null);
   const [productos, setProductos] = useState<Producto[]>([]);
   const [loading, setLoading] = useState(true);
@@ -48,8 +55,8 @@ export default function ComprasPage() {
 
   const [marcados, setMarcados] = useState<Record<string, boolean>>({});
   const [ediciones, setEdiciones] = useState<Record<string, EdicionItem>>({});
+  const [pagadorId, setPagadorId] = useState<string>('');
 
-  // Formulario rápido para agregar ítem manual
   const [mostrarAgregar, setMostrarAgregar] = useState(false);
   const [productoNuevoId, setProductoNuevoId] = useState('');
   const [cantidadNueva, setCantidadNueva] = useState('1');
@@ -58,6 +65,12 @@ export default function ComprasPage() {
 
   const [finalizando, setFinalizando] = useState(false);
   const [confirmacion, setConfirmacion] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (miembroActivo?.id) {
+      setPagadorId(miembroActivo.id);
+    }
+  }, [miembroActivo?.id]);
 
   const cargarDatos = useCallback(async () => {
     try {
@@ -112,7 +125,6 @@ export default function ComprasPage() {
   const tasa =
     hogar?.tasaCambioReferencia ?? lista?.tasaCambioReferencia ?? 1;
 
-  // Presupuesto estimado total dinámico según cantidades/precios editados
   const presupuestoEstimadoTotal = useMemo(() => {
     return todosLosItems.reduce((acc, item) => {
       const ed = ediciones[item.id];
@@ -137,6 +149,20 @@ export default function ComprasPage() {
       return acc + Math.max(0, cant) * Math.max(0, precio);
     }, 0);
   }, [itemsMarcados, ediciones]);
+
+  function compartirListaWhatsApp() {
+    if (todosLosItems.length === 0) return;
+    const lineas = todosLosItems.map(
+      (i) =>
+        `• ${i.producto.nombre}: ${i.cantidadAComprar} ${i.producto.unidad.toLowerCase()} (~$${(i.cantidadAComprar * i.precioEstimadoUnitario).toFixed(2)})`,
+    );
+    const texto = `🛒 *Hoja de compras - ${hogar?.nombre ?? 'Familia'}*\n\n${lineas.join('\n')}\n\n*Estimado total:* $${presupuestoEstimadoTotal.toFixed(2)} USD`;
+    window.open(
+      `https://wa.me/?text=${encodeURIComponent(texto)}`,
+      '_blank',
+      'noopener,noreferrer',
+    );
+  }
 
   function toggleMarcado(id: string) {
     setMarcados((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -178,7 +204,7 @@ export default function ComprasPage() {
         precioEstimadoUnitario: precio,
       });
     } catch {
-      // Se reenviará al finalizar si falla el guardado silencioso
+      // Se enviará al finalizar
     }
   }
 
@@ -220,6 +246,7 @@ export default function ComprasPage() {
         cantidadAComprar: cant,
         precioEstimadoUnitario: precio,
         origen: 'MANUAL',
+        reportadoPorId: miembroActivo?.id ?? null,
       });
       setProductoNuevoId('');
       setCantidadNueva('1');
@@ -249,7 +276,8 @@ export default function ComprasPage() {
       const precio = ed ? Number(ed.precio) : item.precioEstimadoUnitario;
       return {
         itemId: item.id,
-        cantidadComprada: Number.isNaN(cant) || cant <= 0 ? item.cantidadAComprar : cant,
+        cantidadComprada:
+          Number.isNaN(cant) || cant <= 0 ? item.cantidadAComprar : cant,
         precioRealUnitario:
           Number.isNaN(precio) || precio < 0
             ? item.precioEstimadoUnitario
@@ -260,10 +288,11 @@ export default function ComprasPage() {
     try {
       setFinalizando(true);
       setError(null);
-      const res = await api.finalizarCompra(payload);
+      const res = await api.finalizarCompra(payload, pagadorId || null);
       setMarcados({});
+      const nombrePagador = res.gasto.pagadoPor?.nombre;
       setConfirmacion(
-        `¡Compra registrada! Se sumaron ${res.itemsProcesados} producto(s) a tu despensa y se registró un gasto de $${res.gasto.montoTotal.toFixed(2)}.`,
+        `¡Compra registrada${nombrePagador ? ` a nombre de ${nombrePagador}` : ''}! Se sumaron ${res.itemsProcesados} producto(s) a la despensa y se anotó $${res.gasto.montoTotal.toFixed(2)}.`,
       );
       await cargarDatos();
     } catch (err) {
@@ -282,40 +311,52 @@ export default function ComprasPage() {
       {/* Cabecera */}
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-[#5C7C5E] mb-1">
-            Supermercado y mercado
+          <p className="text-xs font-semibold uppercase tracking-wider text-sage mb-1">
+            Hoja única compartida por la familia
           </p>
-          <h1 className="text-2xl sm:text-3xl font-semibold text-[#2F2E2C]">
+          <h1 className="text-2xl sm:text-3xl font-semibold text-ink">
             Lista de compras
           </h1>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setMostrarAgregar((v) => !v)}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-[#E8E2D9] hover:border-[#5C7C5E] text-sm font-semibold text-[#2F2E2C] transition-colors"
-        >
-          <Plus className="w-4 h-4 text-[#5C7C5E]" />
-          Agregar producto
-        </button>
+        <div className="flex items-center gap-2 flex-wrap">
+          {todosLosItems.length > 0 && (
+            <button
+              type="button"
+              onClick={compartirListaWhatsApp}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-surface border border-line hover:border-sage text-xs sm:text-sm font-semibold text-ink transition-colors"
+            >
+              <Share2 className="w-4 h-4 text-sage" />
+              WhatsApp
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setMostrarAgregar((v) => !v)}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-surface border border-line hover:border-sage text-xs sm:text-sm font-semibold text-ink transition-colors"
+          >
+            <Plus className="w-4 h-4 text-sage" />
+            Anotar faltante
+          </button>
+        </div>
       </header>
 
-      {/* Barra superior fija con Presupuesto Estimado Total */}
-      <section className="sticky top-16 z-20 bg-[#5C7C5E] text-white rounded-2xl p-4 sm:p-5 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      {/* Barra superior fija con Presupuesto Estimado Total + Quién paga */}
+      <section className="sticky top-16 z-20 bg-sage text-white rounded-2xl p-4 sm:p-5 shadow-md flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
           <p className="text-xs uppercase tracking-wider text-white/80 font-medium">
             Presupuesto estimado total ({todosLosItems.length}{' '}
             {todosLosItems.length === 1 ? 'ítem' : 'ítems'})
           </p>
           <div className="flex items-baseline gap-2.5 mt-0.5 flex-wrap">
-            <span className="font-display text-2xl sm:text-3xl font-semibold">
+            <span className="font-tech text-2xl sm:text-3xl font-bold">
               ${presupuestoEstimadoTotal.toFixed(2)}{' '}
               <span className="text-sm font-sans font-normal text-white/85">
                 {lista?.monedaPrincipal ?? 'USD'}
               </span>
             </span>
             {tasa > 1 && (
-              <span className="text-xs sm:text-sm text-white/90 bg-white/15 px-2.5 py-0.5 rounded-full">
+              <span className="text-xs sm:text-sm font-tech text-white/90 bg-white/15 px-2.5 py-0.5 rounded-full">
                 ≈ Bs{' '}
                 {(presupuestoEstimadoTotal * tasa).toLocaleString('es-VE', {
                   minimumFractionDigits: 2,
@@ -326,29 +367,51 @@ export default function ComprasPage() {
           </div>
         </div>
 
-        <button
-          type="button"
-          disabled={finalizando || itemsMarcados.length === 0}
-          onClick={() => void handleFinalizarCompra()}
-          className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#D97757] hover:bg-[#C26344] text-white text-sm font-semibold shadow-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          <ShoppingBasket className="w-4 h-4" />
-          {finalizando
-            ? 'Finalizando...'
-            : itemsMarcados.length > 0
-              ? `Finalizar compra (${itemsMarcados.length} · $${totalMarcados.toFixed(2)})`
-              : 'Finalizar compra'}
-        </button>
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+          {miembros.length > 0 && (
+            <select
+              value={pagadorId}
+              onChange={(e) => setPagadorId(e.target.value)}
+              aria-label="Familiar que paga esta compra"
+              className="px-3 py-2.5 rounded-xl bg-white/15 border border-white/25 text-white text-xs font-semibold focus:outline-none"
+            >
+              {miembros.map((m) => (
+                <option key={m.id} value={m.id} className="text-ink">
+                  Pagado por: {m.avatarEmoji} {m.nombre}
+                </option>
+              ))}
+            </select>
+          )}
+
+          <button
+            type="button"
+            disabled={finalizando || itemsMarcados.length === 0}
+            onClick={() => void handleFinalizarCompra()}
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-terra hover:bg-terra-dark text-white text-sm font-semibold shadow-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <ShoppingBasket className="w-4 h-4" />
+            {finalizando
+              ? 'Finalizando...'
+              : itemsMarcados.length > 0
+                ? `Finalizar (${itemsMarcados.length} · $${totalMarcados.toFixed(2)})`
+                : 'Finalizar compra'}
+          </button>
+        </div>
       </section>
 
       {/* Formulario rápido manual */}
       {mostrarAgregar && (
         <form
           onSubmit={handleAgregarManual}
-          className="bg-white rounded-2xl border border-[#E8E2D9] p-4 sm:p-5 space-y-3"
+          className="bg-surface rounded-2xl border border-line p-4 sm:p-5 space-y-3"
         >
-          <h2 className="text-sm font-semibold text-[#2F2E2C]">
-            Agregar ítem manualmente
+          <h2 className="text-sm font-semibold text-ink">
+            Anotar en la hoja familiar{' '}
+            {miembroActivo && (
+              <span className="text-xs font-normal text-muted">
+                (como {miembroActivo.avatarEmoji} {miembroActivo.nombre})
+              </span>
+            )}
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
             <select
@@ -359,7 +422,7 @@ export default function ComprasPage() {
                 const prod = productos.find((p) => p.id === id);
                 if (prod) setPrecioNuevo(String(prod.ultimoPrecioUnitario));
               }}
-              className="sm:col-span-5 px-3 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#E8E2D9] text-sm"
+              className="sm:col-span-5 px-3 py-2.5 rounded-xl bg-cream border border-line text-sm"
             >
               <option value="">Selecciona un producto...</option>
               {productos.map((p) => (
@@ -376,7 +439,7 @@ export default function ComprasPage() {
               value={cantidadNueva}
               onChange={(e) => setCantidadNueva(e.target.value)}
               placeholder="Cantidad"
-              className="sm:col-span-2 px-3 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#E8E2D9] text-sm"
+              className="sm:col-span-2 px-3 py-2.5 rounded-xl bg-cream border border-line text-sm"
             />
 
             <input
@@ -386,13 +449,13 @@ export default function ComprasPage() {
               value={precioNuevo}
               onChange={(e) => setPrecioNuevo(e.target.value)}
               placeholder="Precio USD"
-              className="sm:col-span-3 px-3 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#E8E2D9] text-sm"
+              className="sm:col-span-3 px-3 py-2.5 rounded-xl bg-cream border border-line text-sm"
             />
 
             <button
               type="submit"
               disabled={agregando}
-              className="sm:col-span-2 px-4 py-2.5 rounded-xl bg-[#5C7C5E] hover:bg-[#4A664C] text-white text-sm font-semibold disabled:opacity-60"
+              className="sm:col-span-2 px-4 py-2.5 rounded-xl bg-sage hover:bg-sage-dark text-white text-sm font-semibold disabled:opacity-60"
             >
               {agregando ? '...' : 'Agregar'}
             </button>
@@ -401,14 +464,14 @@ export default function ComprasPage() {
       )}
 
       {confirmacion && (
-        <div className="p-4 rounded-2xl bg-[#EEF3EE] border border-[#5C7C5E]/30 text-sm text-[#4A664C] flex items-start gap-2.5">
+        <div className="p-4 rounded-2xl bg-sage-soft border border-sage/30 text-sm text-sage-dark flex items-start gap-2.5">
           <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
           <span>{confirmacion}</span>
         </div>
       )}
 
       {error && (
-        <div className="p-4 rounded-2xl bg-[#FDF2EE] border border-[#D97757]/30 text-sm text-[#C26344]">
+        <div className="p-4 rounded-2xl bg-terra-soft border border-terra/30 text-sm text-terra-dark">
           {error}
         </div>
       )}
@@ -419,19 +482,19 @@ export default function ComprasPage() {
           {[0, 1].map((i) => (
             <div
               key={i}
-              className="h-36 bg-white rounded-2xl border border-[#E8E2D9] animate-pulse"
+              className="h-36 bg-surface rounded-2xl border border-line animate-pulse"
             />
           ))}
         </div>
       ) : todosLosItems.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-[#E8E2D9] p-10 text-center space-y-2">
-          <ShoppingBasket className="w-9 h-9 mx-auto text-[#5C7C5E]" />
-          <p className="text-base font-semibold text-[#2F2E2C]">
-            Tu lista de compras está vacía
+        <div className="bg-surface rounded-2xl border border-line p-10 text-center space-y-2">
+          <ShoppingBasket className="w-9 h-9 mx-auto text-sage" />
+          <p className="text-base font-semibold text-ink">
+            La hoja única de compras está al día
           </p>
-          <p className="text-xs text-[#6E6A63] max-w-sm mx-auto">
-            Cuando un producto baje del stock mínimo, envíes faltantes desde una
-            receta o agregues algo manualmente, aparecerá aquí.
+          <p className="text-xs text-muted max-w-sm mx-auto">
+            Cualquier miembro de la familia puede anotar aquí lo que falte, o se
+            llenará automáticamente cuando baje el stock.
           </p>
         </div>
       ) : (
@@ -443,22 +506,20 @@ export default function ComprasPage() {
             return (
               <section
                 key={id}
-                className="bg-white rounded-2xl border border-[#E8E2D9] overflow-hidden"
+                className="bg-surface rounded-2xl border border-line overflow-hidden"
               >
-                <div className="px-5 py-3.5 bg-[#FAF7F2] border-b border-[#E8E2D9] flex items-center justify-between">
+                <div className="px-5 py-3.5 bg-cream border-b border-line flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Icon className="w-4 h-4 text-[#5C7C5E]" />
-                    <h2 className="text-sm font-semibold text-[#2F2E2C]">
-                      {label}
-                    </h2>
+                    <Icon className="w-4 h-4 text-sage" />
+                    <h2 className="text-sm font-semibold text-ink">{label}</h2>
                   </div>
-                  <span className="text-xs text-[#6E6A63]">
+                  <span className="text-xs text-muted">
                     {itemsCat.length}{' '}
                     {itemsCat.length === 1 ? 'producto' : 'productos'}
                   </span>
                 </div>
 
-                <ul className="divide-y divide-[#E8E2D9]">
+                <ul className="divide-y divide-line">
                   {itemsCat.map((item) => {
                     const checked = !!marcados[item.id];
                     const ed = ediciones[item.id] ?? {
@@ -472,7 +533,7 @@ export default function ComprasPage() {
                       <li
                         key={item.id}
                         className={`p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
-                          checked ? 'bg-[#EEF3EE]/50' : ''
+                          checked ? 'bg-sage-soft/50' : ''
                         }`}
                       >
                         <div className="flex items-start gap-3 min-w-0">
@@ -481,23 +542,27 @@ export default function ComprasPage() {
                             checked={checked}
                             onChange={() => toggleMarcado(item.id)}
                             aria-label={`Marcar ${item.producto.nombre} como comprado`}
-                            className="mt-1 h-5 w-5 rounded border-[#D5CCC0] accent-[#5C7C5E] cursor-pointer shrink-0"
+                            className="mt-1 h-5 w-5 rounded border-line-strong accent-sage cursor-pointer shrink-0"
                           />
                           <div className="min-w-0">
                             <p
                               className={`text-sm font-semibold ${
-                                checked
-                                  ? 'line-through text-[#6E6A63]'
-                                  : 'text-[#2F2E2C]'
+                                checked ? 'line-through text-muted' : 'text-ink'
                               }`}
                             >
                               {item.producto.nombre}
                             </p>
                             <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                              <span className="text-[11px] px-2 py-0.5 rounded-full bg-[#FAF7F2] border border-[#E8E2D9] text-[#6E6A63]">
+                              <span className="text-[11px] px-2 py-0.5 rounded-full bg-cream border border-line text-muted">
                                 {ORIGEN_LABEL[item.origen]}
                               </span>
-                              <span className="text-xs text-[#6E6A63]">
+                              {item.reportadoPor && (
+                                <span className="text-[11px] px-2 py-0.5 rounded-full bg-sage-soft text-sage font-medium">
+                                  {item.reportadoPor.avatarEmoji}{' '}
+                                  {item.reportadoPor.nombre}
+                                </span>
+                              )}
+                              <span className="text-xs text-muted font-tech">
                                 Subtotal: <strong>${subtotal.toFixed(2)}</strong>
                               </span>
                             </div>
@@ -505,7 +570,7 @@ export default function ComprasPage() {
                         </div>
 
                         <div className="flex items-center gap-2 pl-8 sm:pl-0 flex-wrap">
-                          <label className="flex items-center gap-1 text-xs text-[#6E6A63]">
+                          <label className="flex items-center gap-1 text-xs text-muted">
                             <span>Cant.</span>
                             <input
                               type="number"
@@ -520,14 +585,14 @@ export default function ComprasPage() {
                                 )
                               }
                               onBlur={() => void guardarCambioEnServidor(item)}
-                              className="w-16 px-2 py-1.5 rounded-lg bg-[#FAF7F2] border border-[#E8E2D9] text-xs font-semibold text-[#2F2E2C] text-center focus:outline-none focus:border-[#5C7C5E] focus:bg-white"
+                              className="w-16 px-2 py-1.5 rounded-lg bg-cream border border-line text-xs font-semibold font-tech text-ink text-center focus:outline-none focus:border-sage focus:bg-surface"
                             />
                             <span className="text-[11px]">
                               {item.producto.unidad.toLowerCase()}
                             </span>
                           </label>
 
-                          <label className="flex items-center gap-1 text-xs text-[#6E6A63]">
+                          <label className="flex items-center gap-1 text-xs text-muted">
                             <span>$</span>
                             <input
                               type="number"
@@ -542,7 +607,7 @@ export default function ComprasPage() {
                                 )
                               }
                               onBlur={() => void guardarCambioEnServidor(item)}
-                              className="w-20 px-2 py-1.5 rounded-lg bg-[#FAF7F2] border border-[#E8E2D9] text-xs font-semibold text-[#2F2E2C] text-right focus:outline-none focus:border-[#5C7C5E] focus:bg-white"
+                              className="w-20 px-2 py-1.5 rounded-lg bg-cream border border-line text-xs font-semibold font-tech text-ink text-right focus:outline-none focus:border-sage focus:bg-surface"
                             />
                           </label>
 
@@ -550,7 +615,7 @@ export default function ComprasPage() {
                             type="button"
                             onClick={() => void handleEliminar(item.id)}
                             aria-label={`Quitar ${item.producto.nombre}`}
-                            className="p-2 rounded-lg text-[#6E6A63] hover:text-[#D97757] hover:bg-[#FDF2EE] transition-colors"
+                            className="p-2 rounded-lg text-muted hover:text-terra hover:bg-terra-soft transition-colors"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>

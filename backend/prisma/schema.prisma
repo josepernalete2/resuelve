@@ -58,6 +58,11 @@ enum CategoriaGasto {
   MIXTO
 }
 
+enum RolMiembro {
+  PRINCIPAL
+  MIEMBRO
+}
+
 // ==========================================
 // MODELOS
 // ==========================================
@@ -65,6 +70,7 @@ enum CategoriaGasto {
 model Hogar {
   id                   String            @id @default(uuid())
   nombre               String
+  codigoInvitacion     String?           @unique
   cantidadPersonasBase Int               @default(1)
   activarAseo          Boolean           @default(true)
   activarMascotas      Boolean           @default(false)
@@ -73,6 +79,7 @@ model Hogar {
   createdAt            DateTime          @default(now())
   updatedAt            DateTime          @updatedAt
 
+  miembros             MiembroHogar[]
   productos            Producto[]
   recetas              Receta[]
   listaCompraItems     ListaCompraItem[]
@@ -81,8 +88,30 @@ model Hogar {
   @@map("hogares")
 }
 
+model MiembroHogar {
+  id                String            @id @default(uuid())
+  hogarId           String
+  authUserId        String?
+  email             String?
+  nombre            String
+  avatarEmoji       String            @default("🧑")
+  rol               RolMiembro        @default(MIEMBRO)
+  alergias          String[]          @default([])
+  noLeGusta         String[]          @default([])
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  hogar             Hogar             @relation(fields: [hogarId], references: [id], onDelete: Cascade)
+  itemsReportados   ListaCompraItem[] @relation("ItemsReportadosPorMiembro")
+  gastosPagados     Gasto[]           @relation("GastosPagadosPorMiembro")
+
+  @@index([hogarId])
+  @@index([authUserId])
+  @@map("miembros_hogar")
+}
+
 model Producto {
-  id                   String             @id @default(uuid())
+  id                   String              @id @default(uuid())
   hogarId              String
   nombre               String
   categoria            CategoriaProducto
@@ -91,10 +120,12 @@ model Producto {
   unidad               UnidadMedida
   stockMinimo          Float
   estadoRapido         EstadoRapido?
-  ultimoPrecioUnitario Float              @default(0)
-  updatedAt            DateTime           @updatedAt
+  ultimoPrecioUnitario Float               @default(0)
+  densidad             Float?              @default(1.0)
+  aliases              String[]            @default([])
+  updatedAt            DateTime            @updatedAt
 
-  hogar                Hogar              @relation(fields: [hogarId], references: [id], onDelete: Cascade)
+  hogar                Hogar               @relation(fields: [hogarId], references: [id], onDelete: Cascade)
   recetaIngredientes   RecetaIngrediente[]
   listaCompraItems     ListaCompraItem[]
 
@@ -135,6 +166,7 @@ model RecetaIngrediente {
   nombreIngrediente String
   cantidadRequerida Float
   unidad            UnidadMedida
+  sustitutos        String[]     @default([])
 
   receta            Receta       @relation(fields: [recetaId], references: [id], onDelete: Cascade)
   producto          Producto?    @relation(fields: [productoId], references: [id], onDelete: SetNull)
@@ -149,6 +181,8 @@ model ListaCompraItem {
   id                     String            @id @default(uuid())
   hogarId                String
   productoId             String
+  reportadoPorId         String?
+  nota                   String?
   cantidadAComprar       Float
   precioEstimadoUnitario Float             @default(0)
   comprado               Boolean           @default(false)
@@ -158,23 +192,28 @@ model ListaCompraItem {
 
   hogar                  Hogar             @relation(fields: [hogarId], references: [id], onDelete: Cascade)
   producto               Producto          @relation(fields: [productoId], references: [id], onDelete: Cascade)
+  reportadoPor           MiembroHogar?     @relation("ItemsReportadosPorMiembro", fields: [reportadoPorId], references: [id], onDelete: SetNull)
 
   @@index([hogarId, comprado])
   @@index([productoId])
+  @@index([reportadoPorId])
   @@map("lista_compra_items")
 }
 
 model Gasto {
-  id         String         @id @default(uuid())
-  hogarId    String
-  fecha      DateTime       @default(now())
-  montoTotal Float
-  categoria  CategoriaGasto
-  detalle    Json
+  id          String         @id @default(uuid())
+  hogarId     String
+  pagadoPorId String?
+  fecha       DateTime       @default(now())
+  montoTotal  Float
+  categoria   CategoriaGasto
+  detalle     Json
 
-  hogar      Hogar          @relation(fields: [hogarId], references: [id], onDelete: Cascade)
+  hogar       Hogar          @relation(fields: [hogarId], references: [id], onDelete: Cascade)
+  pagadoPor   MiembroHogar?  @relation("GastosPagadosPorMiembro", fields: [pagadoPorId], references: [id], onDelete: SetNull)
 
   @@index([hogarId, fecha])
   @@index([hogarId, categoria])
+  @@index([pagadoPorId])
   @@map("gastos")
 }

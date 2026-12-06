@@ -22,13 +22,16 @@ router.get(
 router.post(
   '/',
   asyncHandler(async (req, res) => {
-    // Soporta agregar ingredientes faltantes directamente desde una receta (origen: RECETA)
     if (req.body?.recetaId) {
       const personas =
         req.body.personas !== undefined ? Number(req.body.personas) : undefined;
+      const reportadoPorId = req.body.reportadoPorId
+        ? String(req.body.reportadoPorId)
+        : null;
       const resultado = await agregarFaltantesDeReceta(
         String(req.body.recetaId),
         personas,
+        reportadoPorId,
       );
       res.status(201).json(resultado);
       return;
@@ -43,6 +46,9 @@ router.post(
   '/finalizar',
   asyncHandler(async (req, res) => {
     const items = Array.isArray(req.body) ? req.body : req.body?.items;
+    const pagadoPorId = req.body?.pagadoPorId
+      ? String(req.body.pagadoPorId)
+      : null;
     if (!Array.isArray(items)) {
       throw new AppError(
         400,
@@ -50,7 +56,7 @@ router.post(
       );
     }
 
-    const resultado = await finalizarCompra(items);
+    const resultado = await finalizarCompra(items, pagadoPorId);
     res.status(201).json(resultado);
   }),
 );

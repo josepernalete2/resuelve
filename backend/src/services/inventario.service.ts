@@ -23,6 +23,9 @@ export interface CrearProductoInput {
   stockMinimo: number;
   estadoRapido?: EstadoRapido | null;
   ultimoPrecioUnitario?: number;
+  densidad?: number | null;
+  aliases?: string[];
+  reportadoPorId?: string | null;
 }
 
 export interface ActualizarProductoInput {
@@ -34,12 +37,33 @@ export interface ActualizarProductoInput {
   stockMinimo?: number;
   estadoRapido?: EstadoRapido | null;
   ultimoPrecioUnitario?: number;
+  densidad?: number | null;
+  aliases?: string[];
+  reportadoPorId?: string | null;
 }
 
 export interface AjustarProductoInput {
   delta?: number;
   cantidadActual?: number;
   estadoRapido?: EstadoRapido | null;
+  reportadoPorId?: string | null;
+}
+
+function normalizarAliases(aliases?: string[]): string[] {
+  if (!Array.isArray(aliases)) return [];
+  const vistos = new Set<string>();
+  const resultado: string[] = [];
+  for (const a of aliases) {
+    if (typeof a !== 'string') continue;
+    const limpio = a.trim();
+    if (!limpio) continue;
+    const clave = limpio.toLowerCase();
+    if (!vistos.has(clave)) {
+      vistos.add(clave);
+      resultado.push(limpio);
+    }
+  }
+  return resultado;
 }
 
 /**
@@ -51,6 +75,7 @@ export interface AjustarProductoInput {
 export async function verificarYAgregarStockBajo(
   tx: PrismaTx,
   producto: Producto,
+  reportadoPorId?: string | null,
 ): Promise<ListaCompraItem | null> {
   const estaBajoStock =
     producto.cantidadActual < producto.stockMinimo ||
@@ -84,6 +109,7 @@ export async function verificarYAgregarStockBajo(
     data: {
       hogarId: producto.hogarId,
       productoId: producto.id,
+      reportadoPorId: reportadoPorId ?? null,
       cantidadAComprar: cantidadSugerida,
       precioEstimadoUnitario: producto.ultimoPrecioUnitario,
       comprado: false,
@@ -141,6 +167,15 @@ export async function crearProducto(
   ) {
     throw new AppError(400, 'estadoRapido inválido.');
   }
+  if (
+    input.densidad !== undefined &&
+    input.densidad !== null &&
+    (typeof input.densidad !== 'number' ||
+      Number.isNaN(input.densidad) ||
+      input.densidad <= 0)
+  ) {
+    throw new AppError(400, 'densidad debe ser un número mayor a 0.');
+  }
 
   const esComestible =
     input.esComestible ?? input.categoria === CategoriaProducto.ALIMENTOS;
@@ -157,10 +192,21 @@ export async function crearProducto(
         stockMinimo: redondear(input.stockMinimo, 3),
         estadoRapido: input.estadoRapido ?? null,
         ultimoPrecioUnitario: input.ultimoPrecioUnitario ?? 0,
+        ...(input.densidad !== undefined
+          ? {
+              densidad:
+                input.densidad === null ? null : redondear(input.densidad, 3),
+            }
+          : {}),
+        aliases: normalizarAliases(input.aliases),
       },
     });
 
-    const agregadoAListaCompra = await verificarYAgregarStockBajo(tx, producto);
+    const agregadoAListaCompra = await verificarYAgregarStockBajo(
+      tx,
+      producto,
+      input.reportadoPorId,
+    );
 
     return { producto, agregadoAListaCompra };
   });
@@ -200,6 +246,15 @@ export async function actualizarProducto(
   ) {
     throw new AppError(400, 'estadoRapido inválido.');
   }
+  if (
+    input.densidad !== undefined &&
+    input.densidad !== null &&
+    (typeof input.densidad !== 'number' ||
+      Number.isNaN(input.densidad) ||
+      input.densidad <= 0)
+  ) {
+    throw new AppError(400, 'densidad debe ser un número mayor a 0.');
+  }
 
   return prisma.$transaction(async (tx) => {
     const producto = await tx.producto.update({
@@ -223,10 +278,23 @@ export async function actualizarProducto(
         ...(input.ultimoPrecioUnitario !== undefined
           ? { ultimoPrecioUnitario: input.ultimoPrecioUnitario }
           : {}),
+        ...(input.densidad !== undefined
+          ? {
+              densidad:
+                input.densidad === null ? null : redondear(input.densidad, 3),
+            }
+          : {}),
+        ...(input.aliases !== undefined
+          ? { aliases: normalizarAliases(input.aliases) }
+          : {}),
       },
     });
 
-    const agregadoAListaCompra = await verificarYAgregarStockBajo(tx, producto);
+    const agregadoAListaCompra = await verificarYAgregarStockBajo(
+      tx,
+      producto,
+      input.reportadoPorId,
+    );
 
     return { producto, agregadoAListaCompra };
   });
@@ -281,7 +349,11 @@ export async function ajustarProducto(
       },
     });
 
-    const agregadoAListaCompra = await verificarYAgregarStockBajo(tx, producto);
+    const agregadoAListaCompra = await verificarYAgregarStockBajo(
+      tx,
+      producto,
+      input.reportadoPorId,
+    );
 
     return { producto, agregadoAListaCompra };
   });

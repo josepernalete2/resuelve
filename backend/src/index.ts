@@ -2,6 +2,8 @@ import 'dotenv/config';
 import cors from 'cors';
 import express from 'express';
 import { prisma } from './lib/prisma';
+import agenteRoutes from './routes/agente.routes';
+import familiaRoutes from './routes/familia.routes';
 import gastosRoutes from './routes/gastos.routes';
 import hogarRoutes from './routes/hogar.routes';
 import listaComprasRoutes from './routes/listaCompras.routes';
@@ -25,10 +27,12 @@ app.get('/api/health', async (_req, res) => {
 });
 
 app.use('/api/hogar', hogarRoutes);
+app.use('/api/familia', familiaRoutes);
 app.use('/api/productos', productosRoutes);
 app.use('/api/recetas', recetasRoutes);
 app.use('/api/lista-compras', listaComprasRoutes);
 app.use('/api/gastos', gastosRoutes);
+app.use('/api/agente', agenteRoutes);
 
 app.use((_req, res) => {
   res.status(404).json({ error: 'Ruta no encontrada.' });

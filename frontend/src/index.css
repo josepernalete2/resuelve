@@ -1,30 +1,176 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Tokens semánticos: cada color apunta a una variable que cambia
+ * según el tema (claro "aurora" / oscuro "neón cálido").
+ */
 @theme {
-  --color-cream: #FAF7F2;
-  --color-card-border: #E8E2D9;
-  --color-sage: #5C7C5E;
-  --color-sage-dark: #4A664C;
-  --color-sage-soft: #EEF3EE;
-  --color-terracotta: #D97757;
-  --color-terracotta-dark: #C26344;
-  --color-terracotta-soft: #FDF2EE;
-  --color-charcoal: #2F2E2C;
-  --color-muted: #6E6A63;
+  --color-cream: var(--t-cream);
+  --color-surface: var(--t-surface);
+  --color-surface-solid: var(--t-surface-solid);
+  --color-line: var(--t-line);
+  --color-line-strong: var(--t-line-strong);
+  --color-sage: var(--t-sage);
+  --color-sage-dark: var(--t-sage-dark);
+  --color-sage-soft: var(--t-sage-soft);
+  --color-terra: var(--t-terra);
+  --color-terra-dark: var(--t-terra-dark);
+  --color-terra-soft: var(--t-terra-soft);
+  --color-ink: var(--t-ink);
+  --color-muted: var(--t-muted);
+  --color-cocoa: var(--t-cocoa);
+  --color-cocoa-soft: var(--t-cocoa-soft);
+  --color-violet: var(--t-violet);
+
   --font-display: "Fraunces", Georgia, serif;
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-tech: "Space Grotesk", "Plus Jakarta Sans", system-ui, sans-serif;
+}
+
+/* Tema claro: "Aurora" */
+:root {
+  --t-cream: #faf7f2;
+  --t-surface: rgba(255, 255, 255, 0.72);
+  --t-surface-solid: #ffffff;
+  --t-line: #e8e2d9;
+  --t-line-strong: #d5ccc0;
+  --t-sage: #5c7c5e;
+  --t-sage-dark: #4a664c;
+  --t-sage-soft: #eef3ee;
+  --t-terra: #d97757;
+  --t-terra-dark: #c26344;
+  --t-terra-soft: #fdf2ee;
+  --t-ink: #2f2e2c;
+  --t-muted: #6e6a63;
+  --t-cocoa: #8c7a6b;
+  --t-cocoa-soft: #f4efea;
+  --t-violet: #8b7cf6;
+
+  --t-aurora-1: rgba(92, 124, 94, 0.22);
+  --t-aurora-2: rgba(217, 119, 87, 0.2);
+  --t-aurora-3: rgba(167, 139, 250, 0.18);
+  --t-card-shadow: 0 1px 0 rgba(255, 255, 255, 0.6) inset,
+    0 10px 30px -14px rgba(80, 55, 30, 0.18);
+
+  color-scheme: light;
+}
+
+/* Tema oscuro: "Neón cálido" */
+.dark {
+  --t-cream: #0d0c11;
+  --t-surface: rgba(28, 26, 34, 0.62);
+  --t-surface-solid: #1a1820;
+  --t-line: rgba(255, 255, 255, 0.09);
+  --t-line-strong: rgba(255, 255, 255, 0.16);
+  --t-sage: #34b377;
+  --t-sage-dark: #2a9663;
+  --t-sage-soft: rgba(52, 179, 119, 0.14);
+  --t-terra: #f47a4c;
+  --t-terra-dark: #e0643a;
+  --t-terra-soft: rgba(244, 122, 76, 0.13);
+  --t-ink: #f4efe8;
+  --t-muted: #a9a3b5;
+  --t-cocoa: #b9a08a;
+  --t-cocoa-soft: rgba(185, 160, 138, 0.14);
+  --t-violet: #a78bfa;
+
+  --t-aurora-1: rgba(52, 179, 119, 0.26);
+  --t-aurora-2: rgba(244, 122, 76, 0.2);
+  --t-aurora-3: rgba(139, 92, 246, 0.26);
+  --t-card-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset,
+    0 12px 40px -18px rgba(0, 0, 0, 0.7);
+
+  color-scheme: dark;
 }
 
 @layer base {
+  html {
+    background-color: var(--t-cream);
+  }
+
   body {
     font-family: var(--font-sans);
-    background-color: var(--color-cream);
-    color: var(--color-charcoal);
+    color: var(--t-ink);
+    min-height: 100vh;
+    transition: color 0.3s ease;
   }
 
   h1,
   h2,
   h3 {
     font-family: var(--font-display);
+  }
+
+  select option {
+    background-color: var(--t-surface-solid);
+    color: var(--t-ink);
+  }
+
+  ::selection {
+    background-color: color-mix(in oklab, var(--t-sage) 25%, transparent);
+  }
+}
+
+/* Fondo aurora animado detrás de toda la app */
+body::before {
+  content: "";
+  position: fixed;
+  inset: -20%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(38% 34% at 12% 8%, var(--t-aurora-1), transparent 70%),
+    radial-gradient(34% 30% at 88% 14%, var(--t-aurora-2), transparent 70%),
+    radial-gradient(42% 40% at 60% 92%, var(--t-aurora-3), transparent 70%);
+  filter: blur(40px);
+  animation: aurora-drift 26s ease-in-out infinite alternate;
+}
+
+@keyframes aurora-drift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(3%, -2%, 0) scale(1.05);
+  }
+  100% {
+    transform: translate3d(-3%, 2%, 0) scale(1.02);
+  }
+}
+
+/* Superficies de vidrio esmerilado */
+.bg-surface {
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+}
+
+.rounded-2xl.bg-surface,
+.rounded-3xl.bg-surface {
+  box-shadow: var(--t-card-shadow);
+}
+
+/* Brillo neón suave en botones principales del modo oscuro */
+.dark .bg-terra {
+  box-shadow: 0 0 26px -6px rgba(244, 122, 76, 0.6);
+}
+
+.dark .bg-sage {
+  box-shadow: 0 0 26px -6px rgba(52, 179, 119, 0.55);
+}
+
+/* Degradado aurora reutilizable para bloques destacados */
+.aurora-card {
+  background:
+    radial-gradient(120% 120% at 0% 0%, color-mix(in oklab, var(--t-sage) 35%, transparent), transparent 55%),
+    radial-gradient(120% 120% at 100% 0%, color-mix(in oklab, var(--t-terra) 30%, transparent), transparent 55%),
+    radial-gradient(120% 120% at 50% 100%, color-mix(in oklab, var(--t-violet) 28%, transparent), transparent 60%),
+    var(--t-surface);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body::before {
+    animation: none;
   }
 }

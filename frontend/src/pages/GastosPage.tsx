@@ -4,6 +4,7 @@ import {
   PawPrint,
   Receipt,
   Sparkles,
+  Users,
   UtensilsCrossed,
   Wallet,
 } from 'lucide-react';
@@ -27,25 +28,25 @@ const CATEGORIAS_DESGLOSE: Array<{
   {
     id: 'ALIMENTOS',
     label: 'Alimentos',
-    barColor: 'bg-[#5C7C5E]',
-    badgeBg: 'bg-[#EEF3EE]',
-    badgeText: 'text-[#5C7C5E]',
+    barColor: 'bg-sage',
+    badgeBg: 'bg-sage-soft',
+    badgeText: 'text-sage',
     icon: UtensilsCrossed,
   },
   {
     id: 'ASEO_LIMPIEZA',
     label: 'Aseo y Limpieza',
-    barColor: 'bg-[#D97757]',
-    badgeBg: 'bg-[#FDF2EE]',
-    badgeText: 'text-[#D97757]',
+    barColor: 'bg-terra',
+    badgeBg: 'bg-terra-soft',
+    badgeText: 'text-terra',
     icon: Sparkles,
   },
   {
     id: 'MASCOTAS',
     label: 'Mascotas',
-    barColor: 'bg-[#8C7A6B]',
-    badgeBg: 'bg-[#F4EFEA]',
-    badgeText: 'text-[#6E6A63]',
+    barColor: 'bg-cocoa',
+    badgeBg: 'bg-cocoa-soft',
+    badgeText: 'text-muted',
     icon: PawPrint,
   },
 ];
@@ -68,7 +69,7 @@ function formatearFecha(iso: string): string {
 }
 
 export default function GastosPage() {
-  const { hogar } = useHogar();
+  const { hogar, miembroActivo } = useHogar();
   const [datos, setDatos] = useState<GastosMesResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -112,45 +113,45 @@ export default function GastosPage() {
     <div className="space-y-6">
       {/* Cabecera */}
       <header>
-        <p className="text-xs font-semibold uppercase tracking-wider text-[#5C7C5E] mb-1 capitalize">
+        <p className="text-xs font-semibold uppercase tracking-wider text-sage mb-1 capitalize">
           {nombreMes}
         </p>
-        <h1 className="text-2xl sm:text-3xl font-semibold text-[#2F2E2C]">
+        <h1 className="text-2xl sm:text-3xl font-semibold text-ink">
           Control de gastos
         </h1>
-        <p className="text-sm text-[#6E6A63] mt-1">
-          Resumen claro de lo invertido en casa durante este mes.
+        <p className="text-sm text-muted mt-1">
+          Resumen general del hogar y aportes individuales de cada familiar.
         </p>
       </header>
 
       {error && (
-        <div className="p-4 rounded-2xl bg-[#FDF2EE] border border-[#D97757]/30 text-sm text-[#C26344]">
+        <div className="p-4 rounded-2xl bg-terra-soft border border-terra/30 text-sm text-terra-dark">
           {error}
         </div>
       )}
 
       {/* Resumen total del mes */}
-      <section className="bg-white rounded-2xl border border-[#E8E2D9] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <section className="bg-surface rounded-2xl border border-line p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-[#EEF3EE] text-[#5C7C5E] flex items-center justify-center shrink-0">
+          <div className="w-12 h-12 rounded-2xl bg-sage-soft text-sage flex items-center justify-center shrink-0">
             <Wallet className="w-6 h-6" />
           </div>
           <div>
-            <p className="text-xs font-medium text-[#6E6A63]">
-              Total gastado este mes
+            <p className="text-xs font-medium text-muted">
+              Total gastado este mes en casa
             </p>
             {loading ? (
-              <div className="h-9 w-36 bg-[#FAF7F2] rounded-lg animate-pulse mt-1" />
+              <div className="h-9 w-36 bg-cream rounded-lg animate-pulse mt-1" />
             ) : (
               <div className="flex items-baseline gap-2.5 flex-wrap">
-                <p className="font-display text-3xl sm:text-4xl font-semibold text-[#2F2E2C]">
+                <p className="font-tech text-3xl sm:text-4xl font-bold text-ink">
                   ${totalMes.toFixed(2)}{' '}
-                  <span className="text-sm font-sans font-medium text-[#6E6A63]">
+                  <span className="text-sm font-sans font-medium text-muted">
                     {datos?.monedaPrincipal ?? 'USD'}
                   </span>
                 </p>
                 {tasa > 1 && (
-                  <span className="text-xs font-medium text-[#6E6A63] bg-[#FAF7F2] border border-[#E8E2D9] px-2.5 py-1 rounded-full">
+                  <span className="text-xs font-medium font-tech text-muted bg-cream border border-line px-2.5 py-1 rounded-full">
                     ≈ Bs{' '}
                     {(totalMes * tasa).toLocaleString('es-VE', {
                       minimumFractionDigits: 2,
@@ -163,8 +164,8 @@ export default function GastosPage() {
           </div>
         </div>
 
-        <div className="text-xs text-[#6E6A63] bg-[#FAF7F2] border border-[#E8E2D9] px-3.5 py-2 rounded-xl self-start sm:self-auto">
-          <strong className="text-[#2F2E2C]">
+        <div className="text-xs text-muted bg-cream border border-line px-3.5 py-2 rounded-xl self-start sm:self-auto">
+          <strong className="text-ink font-tech">
             {datos?.cantidadRegistros ?? 0}
           </strong>{' '}
           {(datos?.cantidadRegistros ?? 0) === 1
@@ -173,9 +174,60 @@ export default function GastosPage() {
         </div>
       </section>
 
+      {/* Control individual por miembro de la familia */}
+      {datos && datos.gastosPorMiembro.length > 0 && (
+        <section className="bg-surface rounded-2xl border border-line p-5 sm:p-6 space-y-4">
+          <div className="flex items-center gap-2">
+            <Users className="w-5 h-5 text-sage" />
+            <h2 className="text-lg font-semibold text-ink">
+              Gastos por cada familiar
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {datos.gastosPorMiembro.map((m, idx) => {
+              const esYo = m.miembroId && m.miembroId === miembroActivo?.id;
+              return (
+                <div
+                  key={m.miembroId ?? `comun-${idx}`}
+                  className={`p-4 rounded-2xl border flex items-center justify-between gap-3 ${
+                    esYo
+                      ? 'bg-sage-soft/50 border-sage/40'
+                      : 'bg-cream/60 border-line'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="text-2xl shrink-0">{m.avatarEmoji}</span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-ink truncate">
+                        {m.nombre} {esYo ? '(Tú)' : ''}
+                      </p>
+                      <p className="text-[11px] text-muted">
+                        {m.cantidadCompras}{' '}
+                        {m.cantidadCompras === 1 ? 'compra' : 'compras'}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="font-tech text-base font-bold text-ink">
+                      ${m.totalUSD.toFixed(2)}
+                    </p>
+                    {tasa > 1 && (
+                      <p className="font-tech text-[10px] text-muted">
+                        Bs {(m.totalUSD * tasa).toFixed(2)}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {/* Desglose visual por categoría */}
-      <section className="bg-white rounded-2xl border border-[#E8E2D9] p-5 sm:p-6 space-y-4">
-        <h2 className="text-lg font-semibold text-[#2F2E2C]">
+      <section className="bg-surface rounded-2xl border border-line p-5 sm:p-6 space-y-4">
+        <h2 className="text-lg font-semibold text-ink">
           Desglose por categoría
         </h2>
 
@@ -189,7 +241,7 @@ export default function GastosPage() {
               return (
                 <div key={id} className="space-y-1.5">
                   <div className="flex items-center justify-between text-sm">
-                    <span className="inline-flex items-center gap-2 font-medium text-[#2F2E2C]">
+                    <span className="inline-flex items-center gap-2 font-medium text-ink">
                       <span
                         className={`w-7 h-7 rounded-lg ${badgeBg} ${badgeText} flex items-center justify-center`}
                       >
@@ -197,15 +249,15 @@ export default function GastosPage() {
                       </span>
                       {label}
                     </span>
-                    <span className="font-semibold text-[#2F2E2C]">
+                    <span className="font-semibold font-tech text-ink">
                       ${monto.toFixed(2)}{' '}
-                      <span className="text-xs font-normal text-[#6E6A63]">
+                      <span className="text-xs font-normal text-muted">
                         ({porcentaje}%)
                       </span>
                     </span>
                   </div>
 
-                  <div className="h-2.5 w-full rounded-full bg-[#FAF7F2] overflow-hidden border border-[#E8E2D9]/60">
+                  <div className="h-2.5 w-full rounded-full bg-cream overflow-hidden border border-line/60">
                     <div
                       className={`h-full rounded-full transition-all duration-300 ${barColor}`}
                       style={{ width: `${porcentaje}%` }}
@@ -220,7 +272,7 @@ export default function GastosPage() {
 
       {/* Historial cronológico de compras */}
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold text-[#2F2E2C]">
+        <h2 className="text-lg font-semibold text-ink">
           Historial de compras del mes
         </h2>
 
@@ -229,19 +281,19 @@ export default function GastosPage() {
             {[0, 1, 2].map((i) => (
               <div
                 key={i}
-                className="h-20 bg-white rounded-2xl border border-[#E8E2D9] animate-pulse"
+                className="h-20 bg-surface rounded-2xl border border-line animate-pulse"
               />
             ))}
           </div>
         ) : !datos || datos.gastos.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-[#E8E2D9] p-8 text-center space-y-2">
-            <Receipt className="w-8 h-8 mx-auto text-[#5C7C5E]" />
-            <p className="text-sm font-semibold text-[#2F2E2C]">
+          <div className="bg-surface rounded-2xl border border-line p-8 text-center space-y-2">
+            <Receipt className="w-8 h-8 mx-auto text-sage" />
+            <p className="text-sm font-semibold text-ink">
               Aún no hay gastos registrados este mes
             </p>
-            <p className="text-xs text-[#6E6A63]">
+            <p className="text-xs text-muted">
               Al finalizar una compra desde tu Lista de Compras, aparecerá aquí
-              automáticamente con su detalle.
+              automáticamente con el familiar que la pagó.
             </p>
           </div>
         ) : (
@@ -255,24 +307,30 @@ export default function GastosPage() {
               return (
                 <article
                   key={gasto.id}
-                  className="bg-white rounded-2xl border border-[#E8E2D9] overflow-hidden"
+                  className="bg-surface rounded-2xl border border-line overflow-hidden"
                 >
                   <button
                     type="button"
                     onClick={() => toggleDetalle(gasto.id)}
-                    className="w-full px-5 py-4 flex items-center justify-between gap-4 text-left hover:bg-[#FAF7F2]/60 transition-colors"
+                    className="w-full px-5 py-4 flex items-center justify-between gap-4 text-left hover:bg-cream/60 transition-colors"
                   >
                     <div className="space-y-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#EEF3EE] text-[#5C7C5E]">
+                        <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-sage-soft text-sage">
                           {ETIQUETA_CATEGORIA_GASTO[gasto.categoria] ??
                             gasto.categoria}
                         </span>
-                        <span className="text-xs text-[#6E6A63]">
+                        {gasto.pagadoPor && (
+                          <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-terra-soft text-terra">
+                            {gasto.pagadoPor.avatarEmoji}{' '}
+                            {gasto.pagadoPor.nombre}
+                          </span>
+                        )}
+                        <span className="text-xs text-muted">
                           {formatearFecha(gasto.fecha)}
                         </span>
                       </div>
-                      <p className="text-xs text-[#6E6A63]">
+                      <p className="text-xs text-muted">
                         {detalleItems.length}{' '}
                         {detalleItems.length === 1
                           ? 'producto comprado'
@@ -282,11 +340,11 @@ export default function GastosPage() {
 
                     <div className="flex items-center gap-3 shrink-0">
                       <div className="text-right">
-                        <p className="font-display text-xl font-semibold text-[#2F2E2C]">
+                        <p className="font-tech text-xl font-bold text-ink">
                           ${gasto.montoTotal.toFixed(2)}
                         </p>
                         {tasa > 1 && (
-                          <p className="text-[11px] text-[#6E6A63]">
+                          <p className="font-tech text-[11px] text-muted">
                             Bs{' '}
                             {(gasto.montoTotal * tasa).toLocaleString('es-VE', {
                               minimumFractionDigits: 2,
@@ -296,31 +354,31 @@ export default function GastosPage() {
                         )}
                       </div>
                       {abierto ? (
-                        <ChevronUp className="w-5 h-5 text-[#6E6A63]" />
+                        <ChevronUp className="w-5 h-5 text-muted" />
                       ) : (
-                        <ChevronDown className="w-5 h-5 text-[#6E6A63]" />
+                        <ChevronDown className="w-5 h-5 text-muted" />
                       )}
                     </div>
                   </button>
 
                   {abierto && detalleItems.length > 0 && (
-                    <div className="px-5 pb-4 pt-2 border-t border-[#E8E2D9] bg-[#FAF7F2]/60">
-                      <ul className="divide-y divide-[#E8E2D9]">
+                    <div className="px-5 pb-4 pt-2 border-t border-line bg-cream/60">
+                      <ul className="divide-y divide-line">
                         {detalleItems.map((item, idx) => (
                           <li
                             key={`${gasto.id}-${idx}`}
                             className="py-2 flex items-center justify-between text-xs sm:text-sm gap-3"
                           >
                             <div>
-                              <span className="font-medium text-[#2F2E2C]">
+                              <span className="font-medium text-ink">
                                 {item.nombre}
                               </span>
-                              <span className="text-[#6E6A63] ml-2">
+                              <span className="text-muted ml-2 font-tech">
                                 {item.cantidad} {item.unidad?.toLowerCase()} × $
                                 {Number(item.precioUnitario).toFixed(2)}
                               </span>
                             </div>
-                            <span className="font-semibold text-[#2F2E2C] shrink-0">
+                            <span className="font-semibold font-tech text-ink shrink-0">
                               ${Number(item.subtotal).toFixed(2)}
                             </span>
                           </li>

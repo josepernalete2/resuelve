@@ -1,3 +1,4 @@
+import confetti from 'canvas-confetti';
 import {
   AlertCircle,
   Check,
@@ -7,6 +8,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { motion } from 'motion/react';
 import { useState } from 'react';
 import type {
   AgregarFaltantesRecetaResponse,
@@ -105,6 +107,16 @@ export default function RecetaDetalleModal({
         receta.id,
         sugerencia.personasSolicitadas,
       );
+      try {
+        void confetti({
+          particleCount: 70,
+          spread: 65,
+          origin: { y: 0.7 },
+          colors: ['#5C7C5E', '#D97757', '#34B377', '#A78BFA'],
+        });
+      } catch {
+        // Ignorar si el navegador bloquea canvas
+      }
       const avisoStock =
         res.alertasListaCompra.length > 0
           ? ` Además, ${res.alertasListaCompra.length} producto(s) bajaron del mínimo y pasaron a tu Lista de Compras.`
@@ -125,32 +137,37 @@ export default function RecetaDetalleModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#2F2E2C]/45 backdrop-blur-[2px] p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="receta-detalle-titulo"
     >
-      <div className="bg-[#FAF7F2] w-full sm:max-w-2xl rounded-t-3xl sm:rounded-2xl border border-[#E8E2D9] shadow-xl max-h-[92vh] flex flex-col overflow-hidden">
+      <motion.div
+        initial={{ opacity: 0, y: 24, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+        className="bg-cream w-full sm:max-w-2xl rounded-t-3xl sm:rounded-3xl border border-line shadow-2xl max-h-[92vh] flex flex-col overflow-hidden"
+      >
         {/* Cabecera */}
-        <div className="bg-white border-b border-[#E8E2D9] px-5 sm:px-6 py-4 flex items-start justify-between gap-4">
+        <div className="bg-surface border-b border-line px-5 sm:px-6 py-4 flex items-start justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2 flex-wrap">
               <span
                 className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${
                   !tieneFaltantes
-                    ? 'bg-[#EEF3EE] text-[#5C7C5E]'
-                    : 'bg-[#FDF2EE] text-[#D97757]'
+                    ? 'bg-sage-soft text-sage'
+                    : 'bg-terra-soft text-terra'
                 }`}
               >
                 {!tieneFaltantes
                   ? 'Lista para cocinar'
                   : `Falta${sugerencia.ingredientesFaltantesCount === 1 ? '' : 'n'} ${sugerencia.ingredientesFaltantesCount}`}
               </span>
-              <span className="text-xs text-[#6E6A63]">
+              <span className="text-xs text-muted">
                 {ETIQUETA_DIFICULTAD[receta.dificultad] ?? receta.dificultad} ·{' '}
                 {ETIQUETA_EPOCA[receta.epoca] ?? receta.epoca}
               </span>
-              <span className="text-xs text-[#5C7C5E] font-medium inline-flex items-center gap-1">
+              <span className="text-xs text-sage font-medium inline-flex items-center gap-1 font-tech">
                 <Users className="w-3.5 h-3.5" />
                 {sugerencia.personasSolicitadas}{' '}
                 {sugerencia.personasSolicitadas === 1 ? 'persona' : 'personas'}
@@ -158,11 +175,11 @@ export default function RecetaDetalleModal({
             </div>
             <h2
               id="receta-detalle-titulo"
-              className="text-xl sm:text-2xl font-semibold text-[#2F2E2C]"
+              className="text-xl sm:text-2xl font-semibold text-ink"
             >
               {receta.nombre}
             </h2>
-            <p className="text-xs sm:text-sm text-[#6E6A63]">
+            <p className="text-xs sm:text-sm text-muted">
               {receta.descripcion}
             </p>
           </div>
@@ -171,7 +188,7 @@ export default function RecetaDetalleModal({
             type="button"
             onClick={onClose}
             aria-label="Cerrar receta"
-            className="p-2 rounded-xl text-[#6E6A63] hover:bg-[#FAF7F2] transition-colors shrink-0"
+            className="p-2 rounded-xl text-muted hover:bg-cream transition-colors shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
@@ -180,31 +197,31 @@ export default function RecetaDetalleModal({
         {/* Contenido scrollable */}
         <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-5 space-y-5">
           {mensajeExito && (
-            <div className="p-3.5 rounded-xl bg-[#EEF3EE] border border-[#5C7C5E]/30 text-sm text-[#4A664C] flex items-start gap-2.5">
+            <div className="p-3.5 rounded-xl bg-sage-soft border border-sage/30 text-sm text-sage-dark flex items-start gap-2.5">
               <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{mensajeExito}</span>
             </div>
           )}
 
           {mensajeError && (
-            <div className="p-3.5 rounded-xl bg-[#FDF2EE] border border-[#D97757]/30 text-sm text-[#C26344] flex items-start gap-2.5">
+            <div className="p-3.5 rounded-xl bg-terra-soft border border-terra/30 text-sm text-terra-dark flex items-start gap-2.5">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{mensajeError}</span>
             </div>
           )}
 
           {/* Ingredientes escalados */}
-          <section className="bg-white rounded-2xl border border-[#E8E2D9] p-4 sm:p-5 space-y-3">
+          <section className="bg-surface rounded-2xl border border-line p-4 sm:p-5 space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-semibold text-[#2F2E2C]">
+              <h3 className="text-base font-semibold text-ink">
                 Ingredientes escalados
               </h3>
-              <span className="text-xs text-[#6E6A63]">
+              <span className="text-xs text-muted font-tech">
                 Base: {receta.porcionesBase} porc. (×{sugerencia.factorEscala})
               </span>
             </div>
 
-            <ul className="divide-y divide-[#E8E2D9]">
+            <ul className="divide-y divide-line">
               {sugerencia.detalleIngredientes.map((ing) => (
                 <li
                   key={ing.ingredienteId}
@@ -214,8 +231,8 @@ export default function RecetaDetalleModal({
                     <span
                       className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${
                         ing.disponible
-                          ? 'bg-[#EEF3EE] text-[#5C7C5E]'
-                          : 'bg-[#FDF2EE] text-[#D97757]'
+                          ? 'bg-sage-soft text-sage'
+                          : 'bg-terra-soft text-terra'
                       }`}
                     >
                       {ing.disponible ? (
@@ -225,11 +242,11 @@ export default function RecetaDetalleModal({
                       )}
                     </span>
                     <div className="truncate">
-                      <span className="font-medium text-[#2F2E2C] capitalize">
+                      <span className="font-medium text-ink capitalize">
                         {ing.nombreProducto ?? ing.nombreIngrediente}
                       </span>
                       {!ing.disponible && (
-                        <span className="block text-xs text-[#C26344]">
+                        <span className="block text-xs text-terra-dark">
                           Falta: {formatearCantidad(ing.cantidadFaltante)}{' '}
                           {ing.unidad.toLowerCase()} (tienes{' '}
                           {formatearCantidad(ing.cantidadDisponible)})
@@ -238,9 +255,9 @@ export default function RecetaDetalleModal({
                     </div>
                   </div>
 
-                  <span className="font-semibold text-[#2F2E2C] shrink-0">
+                  <span className="font-semibold text-ink font-tech shrink-0">
                     {formatearCantidad(ing.cantidadRequerida)}{' '}
-                    <span className="text-xs font-normal text-[#6E6A63]">
+                    <span className="text-xs font-normal text-muted">
                       {ing.unidad.toLowerCase()}
                     </span>
                   </span>
@@ -250,8 +267,8 @@ export default function RecetaDetalleModal({
           </section>
 
           {/* Pasos en formato checklist */}
-          <section className="bg-white rounded-2xl border border-[#E8E2D9] p-4 sm:p-5 space-y-3">
-            <h3 className="text-base font-semibold text-[#2F2E2C]">
+          <section className="bg-surface rounded-2xl border border-line p-4 sm:p-5 space-y-3">
+            <h3 className="text-base font-semibold text-ink">
               Preparación paso a paso
             </h3>
 
@@ -260,21 +277,19 @@ export default function RecetaDetalleModal({
                 const hecho = !!pasosMarcados[idx];
                 return (
                   <li key={idx}>
-                    <label className="flex items-start gap-3 p-2.5 rounded-xl hover:bg-[#FAF7F2] cursor-pointer transition-colors">
+                    <label className="flex items-start gap-3 p-2.5 rounded-xl hover:bg-cream cursor-pointer transition-colors">
                       <input
                         type="checkbox"
                         checked={hecho}
                         onChange={() => togglePaso(idx)}
-                        className="mt-1 h-4 w-4 rounded border-[#D5CCC0] accent-[#5C7C5E] shrink-0"
+                        className="mt-1 h-4 w-4 rounded border-line-strong accent-sage shrink-0"
                       />
                       <span
                         className={`text-sm leading-relaxed ${
-                          hecho
-                            ? 'line-through text-[#6E6A63]/70'
-                            : 'text-[#2F2E2C]'
+                          hecho ? 'line-through text-muted/70' : 'text-ink'
                         }`}
                       >
-                        <strong className="text-[#5C7C5E] mr-1.5">
+                        <strong className="text-sage mr-1.5 font-tech">
                           {idx + 1}.
                         </strong>
                         {paso}
@@ -288,13 +303,13 @@ export default function RecetaDetalleModal({
         </div>
 
         {/* Barra de acciones */}
-        <div className="bg-white border-t border-[#E8E2D9] px-5 sm:px-6 py-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2.5">
+        <div className="bg-surface border-t border-line px-5 sm:px-6 py-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2.5">
           {tieneFaltantes && (
             <button
               type="button"
               disabled={enviandoFaltantes}
               onClick={() => void handleEnviarFaltantes()}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-[#D97757]/50 bg-[#FDF2EE] hover:bg-[#FCE6DE] text-[#C26344] text-sm font-semibold transition-colors disabled:opacity-60"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-terra/50 bg-terra-soft text-terra-dark text-sm font-semibold transition-colors disabled:opacity-60"
             >
               <ShoppingBasket className="w-4 h-4" />
               {enviandoFaltantes
@@ -303,17 +318,18 @@ export default function RecetaDetalleModal({
             </button>
           )}
 
-          <button
+          <motion.button
+            whileTap={{ scale: 0.96 }}
             type="button"
             disabled={cocinando}
             onClick={() => void handleCocinar()}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#5C7C5E] hover:bg-[#4A664C] text-white text-sm font-semibold shadow-sm transition-colors disabled:opacity-60"
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-sage hover:bg-sage-dark text-white text-sm font-semibold shadow-sm transition-colors disabled:opacity-60"
           >
             <ChefHat className="w-4 h-4" />
             {cocinando ? 'Descontando despensa...' : 'Marcar como cocinada'}
-          </button>
+          </motion.button>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 }

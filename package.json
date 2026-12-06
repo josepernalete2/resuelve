@@ -1,0 +1,11 @@
+{
+  "name": "resuelve",
+  "version": "1.1.0-beta.1",
+  "private": true,
+  "description": "Sistema web de control de inventario del hogar, recetario mecánico, lista de compras y control de gastos (Venezuela)",
+  "scripts": {
+    "server": "npm --prefix backend run dev",
+    "client": "npm --prefix frontend run dev",
+    "build": "npm --prefix backend run build && npm --prefix frontend run build"
+  }
+}

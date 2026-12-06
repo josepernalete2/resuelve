@@ -5,17 +5,23 @@ import type {
   AjustarProductoPayload,
   CategoriaProducto,
   CocinarRecetaResponse,
+  CrearMiembroPayload,
   CrearProductoPayload,
   CrearRecetaPayload,
+  DiagnosticoAgenteResponse,
+  FamiliaResponse,
   FinalizarCompraResponse,
   GastosMesResponse,
   Hogar,
+  InvitacionInfoResponse,
   ItemCompradoFinalizarPayload,
   ListaCompraItemConProducto,
   ListaComprasResponse,
+  MiembroHogar,
   MutacionProductoResponse,
   Producto,
   Receta,
+  RespuestaChatAgente,
   SugerenciasRecetasResponse,
 } from '../types/api';
 
@@ -55,6 +61,39 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
+  // Familia multi-usuario + enlace del principal
+  getFamilia: () => request<FamiliaResponse>('/familia'),
+  crearMiembro: (payload: CrearMiembroPayload) =>
+    request<MiembroHogar>('/familia/miembros', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  actualizarMiembro: (id: string, payload: Partial<CrearMiembroPayload>) =>
+    request<MiembroHogar>(`/familia/miembros/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  eliminarMiembro: (id: string) =>
+    request<void>(`/familia/miembros/${id}`, {
+      method: 'DELETE',
+    }),
+  regenerarEnlaceFamiliar: () =>
+    request<{ codigoInvitacion: string }>('/familia/regenerar-enlace', {
+      method: 'POST',
+    }),
+  consultarInvitacion: (codigo: string) =>
+    request<InvitacionInfoResponse>(
+      `/familia/invitacion/${encodeURIComponent(codigo)}`,
+    ),
+  unirseAFamilia: (codigo: string, payload: CrearMiembroPayload) =>
+    request<{ hogarId: string; hogarNombre: string; miembro: MiembroHogar }>(
+      '/familia/unirse',
+      {
+        method: 'POST',
+        body: JSON.stringify({ codigo, ...payload }),
+      },
+    ),
+
   // Productos / Inventario
   getProductos: (categoria?: CategoriaProducto) => {
     const qs = categoria ? `?categoria=${encodeURIComponent(categoria)}` : '';
@@ -85,23 +124,31 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
-  cocinarReceta: (id: string, personas: number) =>
+  cocinarReceta: (
+    id: string,
+    personas: number,
+    reportadoPorId?: string | null,
+  ) =>
     request<CocinarRecetaResponse>(`/recetas/${id}/cocinar`, {
       method: 'POST',
-      body: JSON.stringify({ personas }),
+      body: JSON.stringify({ personas, reportadoPorId }),
     }),
 
-  // Lista de Compras
+  // Lista de Compras (hoja única compartida)
   getListaCompras: () => request<ListaComprasResponse>('/lista-compras'),
   agregarItemLista: (payload: AgregarItemListaPayload) =>
     request<ListaCompraItemConProducto>('/lista-compras', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
-  agregarFaltantesReceta: (recetaId: string, personas: number) =>
+  agregarFaltantesReceta: (
+    recetaId: string,
+    personas: number,
+    reportadoPorId?: string | null,
+  ) =>
     request<AgregarFaltantesRecetaResponse>('/lista-compras', {
       method: 'POST',
-      body: JSON.stringify({ recetaId, personas }),
+      body: JSON.stringify({ recetaId, personas, reportadoPorId }),
     }),
   actualizarItemLista: (
     id: string,
@@ -119,10 +166,13 @@ export const api = {
     request<void>(`/lista-compras/${id}`, {
       method: 'DELETE',
     }),
-  finalizarCompra: (items: ItemCompradoFinalizarPayload[]) =>
+  finalizarCompra: (
+    items: ItemCompradoFinalizarPayload[],
+    pagadoPorId?: string | null,
+  ) =>
     request<FinalizarCompraResponse>('/lista-compras/finalizar', {
       method: 'POST',
-      body: JSON.stringify({ items }),
+      body: JSON.stringify({ items, pagadoPorId }),
     }),
 
   // Gastos
@@ -133,4 +183,19 @@ export const api = {
     const qs = params.toString();
     return request<GastosMesResponse>(`/gastos${qs ? `?${qs}` : ''}`);
   },
+
+  // Agente Resuelve
+  getDiagnosticoAgente: (personas?: number) => {
+    const qs = personas ? `?personas=${personas}` : '';
+    return request<DiagnosticoAgenteResponse>(`/agente/diagnostico${qs}`);
+  },
+  consultarAgente: (payload: {
+    mensaje: string;
+    personas?: number;
+    miembroId?: string | null;
+  }) =>
+    request<RespuestaChatAgente>('/agente/chat', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
 };

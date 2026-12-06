@@ -1,20 +1,40 @@
 import {
   Check,
+  Copy,
+  Crown,
   DollarSign,
   Home,
+  Link2,
   Minus,
   PawPrint,
   Plus,
+  RefreshCw,
+  Share2,
   Sparkles,
+  Trash2,
+  UserPlus,
   Users,
 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useHogar } from '../context/HogarContext';
 
 const PRESETS_PERSONAS = [1, 2, 4, 6, 8];
+const AVATARES = ['👑', '🧑', '👩', '👨', '👵', '👴', '👧', '👦'];
 
 export default function ConfiguracionPage() {
-  const { hogar, loading, error: loadError, saveHogar } = useHogar();
+  const {
+    hogar,
+    miembros,
+    codigoInvitacion,
+    miembroActivo,
+    seleccionarMiembroActivo,
+    loading,
+    error: loadError,
+    saveHogar,
+    crearMiembro,
+    eliminarMiembro,
+    regenerarEnlaceFamiliar,
+  } = useHogar();
 
   const [nombre, setNombre] = useState('Mi Hogar');
   const [personas, setPersonas] = useState(1);
@@ -24,7 +44,16 @@ export default function ConfiguracionPage() {
 
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
+  const [copiado, setCopiado] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Nuevo familiar independiente
+  const [mostrarNuevoMiembro, setMostrarNuevoMiembro] = useState(false);
+  const [nuevoNombre, setNuevoNombre] = useState('');
+  const [nuevoEmoji, setNuevoEmoji] = useState('👩');
+  const [nuevasAlergias, setNuevasAlergias] = useState('');
+  const [nuevosDisgustos, setNuevosDisgustos] = useState('');
+  const [creandoMiembro, setCreandoMiembro] = useState(false);
 
   useEffect(() => {
     if (hogar) {
@@ -35,6 +64,67 @@ export default function ConfiguracionPage() {
       setTasaCambio(String(hogar.tasaCambioReferencia));
     }
   }, [hogar]);
+
+  const enlaceInvitacion = codigoInvitacion
+    ? `${window.location.origin}/unirse/${codigoInvitacion}`
+    : '';
+
+  async function copiarEnlace() {
+    if (!enlaceInvitacion) return;
+    try {
+      await navigator.clipboard.writeText(enlaceInvitacion);
+      setCopiado(true);
+      setTimeout(() => setCopiado(false), 2500);
+    } catch {
+      // ignorar
+    }
+  }
+
+  function compartirWhatsApp() {
+    if (!enlaceInvitacion) return;
+    const msg = `¡Hola familia! Únanse a "${hogar?.nombre ?? 'nuestro hogar'}" en Resuelve para compartir el menú, la hoja única de compras y llevar nuestros gastos: ${enlaceInvitacion}`;
+    window.open(
+      `https://wa.me/?text=${encodeURIComponent(msg)}`,
+      '_blank',
+      'noopener,noreferrer',
+    );
+  }
+
+  async function handleAgregarMiembro(e: FormEvent) {
+    e.preventDefault();
+    if (!nuevoNombre.trim()) {
+      setError('Escribe el nombre del familiar.');
+      return;
+    }
+    try {
+      setCreandoMiembro(true);
+      setError(null);
+      await crearMiembro({
+        nombre: nuevoNombre.trim(),
+        avatarEmoji: nuevoEmoji,
+        alergias: nuevasAlergias
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+        noLeGusta: nuevosDisgustos
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+      });
+      setNuevoNombre('');
+      setNuevasAlergias('');
+      setNuevosDisgustos('');
+      setMostrarNuevoMiembro(false);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo agregar al familiar.',
+      );
+    } finally {
+      setCreandoMiembro(false);
+    }
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -71,53 +161,264 @@ export default function ConfiguracionPage() {
   if (loading && !hogar) {
     return (
       <div className="space-y-4 animate-pulse">
-        <div className="h-8 w-56 bg-[#E8E2D9] rounded-xl" />
-        <div className="h-64 bg-white rounded-2xl border border-[#E8E2D9]" />
+        <div className="h-8 w-56 bg-line rounded-xl" />
+        <div className="h-64 bg-surface rounded-2xl border border-line" />
       </div>
     );
   }
 
+  const esPrincipalActivo = miembroActivo?.rol === 'PRINCIPAL';
+
   return (
     <div className="max-w-2xl mx-auto space-y-6">
       <header>
-        <p className="text-xs font-semibold uppercase tracking-wider text-[#5C7C5E] mb-1">
-          Preferencias familiares
+        <p className="text-xs font-semibold uppercase tracking-wider text-sage mb-1">
+          Usuarios independientes y hogar compartido
         </p>
-        <h1 className="text-2xl sm:text-3xl font-semibold text-[#2F2E2C]">
-          Configuración del hogar
+        <h1 className="text-2xl sm:text-3xl font-semibold text-ink">
+          Familia y configuración
         </h1>
-        <p className="text-sm text-[#6E6A63] mt-1">
-          Adapta Resuelve al tamaño de tu familia, las categorías que llevas en
-          casa y tu tasa referencial.
+        <p className="text-sm text-muted mt-1">
+          El usuario principal comparte el enlace con toda la familia para que
+          cada quien lleve sus gastos y todos compartan el mismo menú y hoja de
+          compras.
         </p>
       </header>
 
       {(loadError || error) && (
-        <div className="p-4 rounded-2xl bg-[#FDF2EE] border border-[#D97757]/30 text-sm text-[#C26344]">
+        <div className="p-4 rounded-2xl bg-terra-soft border border-terra/30 text-sm text-terra-dark">
           {error ?? loadError}
         </div>
       )}
 
       {savedNotice && (
-        <div className="p-4 rounded-2xl bg-[#EEF3EE] border border-[#5C7C5E]/30 text-sm text-[#4A664C] flex items-center gap-2.5">
+        <div className="p-4 rounded-2xl bg-sage-soft border border-sage/30 text-sm text-sage-dark flex items-center gap-2.5">
           <Check className="w-4 h-4 shrink-0" />
           <span>¡Listo! La configuración de tu hogar quedó guardada.</span>
         </div>
       )}
 
+      {/* SECCIÓN 1: ENLACE DEL USUARIO PRINCIPAL Y MIEMBROS DE LA FAMILIA */}
+      <section className="aurora-card rounded-3xl border border-line p-5 sm:p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-sage text-white flex items-center justify-center shadow-sm">
+              <Link2 className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-lg font-semibold text-ink">
+                Enlace de invitación familiar
+              </h2>
+              <p className="text-xs text-muted">
+                Compártelo con tu familia: cada quien crea su perfil propio.
+              </p>
+            </div>
+          </div>
+
+          {esPrincipalActivo && (
+            <button
+              type="button"
+              onClick={() => void regenerarEnlaceFamiliar()}
+              className="self-start sm:self-auto inline-flex items-center gap-1.5 text-xs font-semibold text-muted hover:text-ink"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              Renovar código
+            </button>
+          )}
+        </div>
+
+        <div className="flex flex-col sm:flex-row gap-2">
+          <div className="flex-1 px-3.5 py-2.5 rounded-xl bg-surface border border-line text-xs font-tech text-ink truncate">
+            {enlaceInvitacion || 'Generando enlace...'}
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void copiarEnlace()}
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-surface border border-line hover:border-sage text-xs font-semibold text-ink transition-colors"
+            >
+              {copiado ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-sage" />
+                  Copiado
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5" />
+                  Copiar
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={compartirWhatsApp}
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-sage hover:bg-sage-dark text-white text-xs font-semibold transition-colors"
+            >
+              <Share2 className="w-3.5 h-3.5" />
+              WhatsApp
+            </button>
+          </div>
+        </div>
+
+        {/* Lista de usuarios familiares */}
+        <div className="space-y-3 pt-2 border-t border-line">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted">
+              Usuarios de esta familia ({miembros.length})
+            </span>
+            <button
+              type="button"
+              onClick={() => setMostrarNuevoMiembro((v) => !v)}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-terra hover:underline"
+            >
+              <UserPlus className="w-3.5 h-3.5" />
+              Agregar familiar
+            </button>
+          </div>
+
+          {mostrarNuevoMiembro && (
+            <form
+              onSubmit={handleAgregarMiembro}
+              className="p-4 rounded-2xl bg-surface border border-line space-y-3"
+            >
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {AVATARES.slice(1).map((em) => (
+                  <button
+                    key={em}
+                    type="button"
+                    onClick={() => setNuevoEmoji(em)}
+                    className={`w-9 h-9 rounded-xl text-base border ${
+                      nuevoEmoji === em
+                        ? 'bg-sage-soft border-sage'
+                        : 'bg-cream border-line'
+                    }`}
+                  >
+                    {em}
+                  </button>
+                ))}
+              </div>
+              <input
+                type="text"
+                value={nuevoNombre}
+                onChange={(e) => setNuevoNombre(e.target.value)}
+                placeholder="Nombre del familiar (ej. Mamá, Luis...)"
+                className="w-full px-3 py-2 rounded-xl bg-cream border border-line text-xs text-ink"
+              />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  value={nuevasAlergias}
+                  onChange={(e) => setNuevasAlergias(e.target.value)}
+                  placeholder="Alergias (ej. lactosa, maní)"
+                  className="px-3 py-2 rounded-xl bg-cream border border-line text-xs text-ink"
+                />
+                <input
+                  type="text"
+                  value={nuevosDisgustos}
+                  onChange={(e) => setNuevosDisgustos(e.target.value)}
+                  placeholder="No le gusta (ej. cebolla)"
+                  className="px-3 py-2 rounded-xl bg-cream border border-line text-xs text-ink"
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setMostrarNuevoMiembro(false)}
+                  className="px-3 py-1.5 rounded-lg text-xs text-muted"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={creandoMiembro}
+                  className="px-4 py-1.5 rounded-xl bg-terra text-white text-xs font-semibold"
+                >
+                  {creandoMiembro ? 'Creando...' : 'Crear usuario'}
+                </button>
+              </div>
+            </form>
+          )}
+
+          <ul className="space-y-2">
+            {miembros.map((m) => {
+              const activo = miembroActivo?.id === m.id;
+              return (
+                <li
+                  key={m.id}
+                  className={`p-3 rounded-2xl bg-surface border flex items-center justify-between gap-3 ${
+                    activo ? 'border-sage' : 'border-line'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => seleccionarMiembroActivo(m.id)}
+                    className="flex items-center gap-3 text-left min-w-0 flex-1"
+                  >
+                    <span className="w-9 h-9 rounded-xl bg-cream border border-line flex items-center justify-center text-lg shrink-0">
+                      {m.avatarEmoji}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-sm font-semibold text-ink truncate">
+                          {m.nombre}
+                        </span>
+                        {m.rol === 'PRINCIPAL' && (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-terra-soft text-terra">
+                            <Crown className="w-3 h-3" />
+                            Principal
+                          </span>
+                        )}
+                        {activo && (
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sage-soft text-sage">
+                            En uso
+                          </span>
+                        )}
+                      </div>
+                      {(m.alergias.length > 0 || m.noLeGusta.length > 0) && (
+                        <p className="text-[11px] text-muted truncate mt-0.5">
+                          {m.alergias.length > 0 &&
+                            `Alergias: ${m.alergias.join(', ')}`}
+                          {m.alergias.length > 0 && m.noLeGusta.length > 0
+                            ? ' · '
+                            : ''}
+                          {m.noLeGusta.length > 0 &&
+                            `Evita: ${m.noLeGusta.join(', ')}`}
+                        </p>
+                      )}
+                    </div>
+                  </button>
+
+                  {m.rol !== 'PRINCIPAL' && (
+                    <button
+                      type="button"
+                      onClick={() => void eliminarMiembro(m.id)}
+                      aria-label={`Eliminar perfil de ${m.nombre}`}
+                      className="p-2 text-muted hover:text-terra rounded-lg"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      </section>
+
+      {/* SECCIÓN 2: AJUSTES GENERALES DEL HOGAR */}
       <form onSubmit={handleSubmit} className="space-y-5">
-        {/* Nombre del hogar */}
-        <section className="bg-white rounded-2xl border border-[#E8E2D9] p-5 sm:p-6 space-y-3">
+        <section className="bg-surface rounded-2xl border border-line p-5 sm:p-6 space-y-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#FAF7F2] border border-[#E8E2D9] flex items-center justify-center text-[#5C7C5E]">
+            <div className="w-9 h-9 rounded-xl bg-cream border border-line flex items-center justify-center text-sage">
               <Home className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-base font-semibold text-[#2F2E2C]">
+              <h2 className="text-base font-semibold text-ink">
                 Nombre de la casa
               </h2>
-              <p className="text-xs text-[#6E6A63]">
-                Un toque personal para tu libreta del hogar.
+              <p className="text-xs text-muted">
+                Visible para todos los miembros de la familia.
               </p>
             </div>
           </div>
@@ -127,23 +428,21 @@ export default function ConfiguracionPage() {
             value={nombre}
             onChange={(e) => setNombre(e.target.value)}
             placeholder="Ej. Casa Familia Pérez"
-            className="w-full px-4 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#E8E2D9] text-sm text-[#2F2E2C] focus:outline-none focus:border-[#5C7C5E] focus:bg-white transition-colors"
+            className="w-full px-4 py-2.5 rounded-xl bg-cream border border-line text-sm text-ink focus:outline-none focus:border-sage focus:bg-surface transition-colors"
           />
         </section>
 
-        {/* Selector de personas */}
-        <section className="bg-white rounded-2xl border border-[#E8E2D9] p-5 sm:p-6 space-y-4">
+        <section className="bg-surface rounded-2xl border border-line p-5 sm:p-6 space-y-4">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#EEF3EE] flex items-center justify-center text-[#5C7C5E]">
+            <div className="w-9 h-9 rounded-xl bg-sage-soft flex items-center justify-center text-sage">
               <Users className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-base font-semibold text-[#2F2E2C]">
-                ¿Cuántas personas viven en casa?
+              <h2 className="text-base font-semibold text-ink">
+                ¿Cuántas personas comen normalmente en casa?
               </h2>
-              <p className="text-xs text-[#6E6A63]">
-                Las recetas escalarán las cantidades automáticamente para este
-                número de personas.
+              <p className="text-xs text-muted">
+                Porciones base automáticas para el recetario y el Agente.
               </p>
             </div>
           </div>
@@ -154,16 +453,16 @@ export default function ConfiguracionPage() {
                 type="button"
                 onClick={() => setPersonas((p) => Math.max(1, p - 1))}
                 aria-label="Restar una persona"
-                className="w-11 h-11 rounded-xl border border-[#E8E2D9] bg-[#FAF7F2] hover:bg-[#EEF3EE] hover:border-[#5C7C5E]/40 text-[#2F2E2C] flex items-center justify-center transition-colors"
+                className="w-11 h-11 rounded-xl border border-line bg-cream hover:bg-sage-soft hover:border-sage/40 text-ink flex items-center justify-center transition-colors"
               >
                 <Minus className="w-4 h-4" />
               </button>
 
               <div className="min-w-[84px] text-center">
-                <span className="font-display text-3xl font-semibold text-[#2F2E2C] block leading-none">
+                <span className="font-tech text-3xl font-bold text-ink block leading-none">
                   {personas}
                 </span>
-                <span className="text-xs text-[#6E6A63]">
+                <span className="text-xs text-muted">
                   {personas === 1 ? 'persona' : 'personas'}
                 </span>
               </div>
@@ -172,7 +471,7 @@ export default function ConfiguracionPage() {
                 type="button"
                 onClick={() => setPersonas((p) => p + 1)}
                 aria-label="Sumar una persona"
-                className="w-11 h-11 rounded-xl border border-[#E8E2D9] bg-[#FAF7F2] hover:bg-[#EEF3EE] hover:border-[#5C7C5E]/40 text-[#2F2E2C] flex items-center justify-center transition-colors"
+                className="w-11 h-11 rounded-xl border border-line bg-cream hover:bg-sage-soft hover:border-sage/40 text-ink flex items-center justify-center transition-colors"
               >
                 <Plus className="w-4 h-4" />
               </button>
@@ -184,10 +483,10 @@ export default function ConfiguracionPage() {
                   key={n}
                   type="button"
                   onClick={() => setPersonas(n)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold font-tech border transition-colors ${
                     personas === n
-                      ? 'bg-[#5C7C5E] border-[#5C7C5E] text-white'
-                      : 'bg-[#FAF7F2] border-[#E8E2D9] text-[#6E6A63] hover:text-[#2F2E2C]'
+                      ? 'bg-sage border-sage text-white'
+                      : 'bg-cream border-line text-muted hover:text-ink'
                   }`}
                 >
                   {n}
@@ -197,30 +496,28 @@ export default function ConfiguracionPage() {
           </div>
         </section>
 
-        {/* Toggles de pestañas opcionales */}
-        <section className="bg-white rounded-2xl border border-[#E8E2D9] p-5 sm:p-6 space-y-4">
+        <section className="bg-surface rounded-2xl border border-line p-5 sm:p-6 space-y-4">
           <div>
-            <h2 className="text-base font-semibold text-[#2F2E2C]">
+            <h2 className="text-base font-semibold text-ink">
               Secciones de tu despensa
             </h2>
-            <p className="text-xs text-[#6E6A63]">
-              Alimentos siempre está activo. Enciende solo las pestañas extra
-              que necesites controlar.
+            <p className="text-xs text-muted">
+              Alimentos siempre está activo. Enciende las pestañas extra que
+              usen en casa.
             </p>
           </div>
 
-          <div className="divide-y divide-[#E8E2D9]">
-            {/* Toggle Aseo y Limpieza */}
+          <div className="divide-y divide-line">
             <div className="py-3.5 flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-[#FAF7F2] border border-[#E8E2D9] flex items-center justify-center text-[#5C7C5E]">
+                <div className="w-9 h-9 rounded-xl bg-cream border border-line flex items-center justify-center text-sage">
                   <Sparkles className="w-4 h-4" />
                 </div>
                 <div>
-                  <p className="text-sm font-semibold text-[#2F2E2C]">
+                  <p className="text-sm font-semibold text-ink">
                     Aseo y Limpieza
                   </p>
-                  <p className="text-xs text-[#6E6A63]">
+                  <p className="text-xs text-muted">
                     Papel toilette, jabón, detergente y productos del hogar.
                   </p>
                 </div>
@@ -232,7 +529,7 @@ export default function ConfiguracionPage() {
                 aria-checked={activarAseo}
                 onClick={() => setActivarAseo((v) => !v)}
                 className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
-                  activarAseo ? 'bg-[#5C7C5E]' : 'bg-[#D8D1C7]'
+                  activarAseo ? 'bg-sage' : 'bg-line-strong'
                 }`}
               >
                 <span
@@ -243,18 +540,15 @@ export default function ConfiguracionPage() {
               </button>
             </div>
 
-            {/* Toggle Mascotas */}
             <div className="pt-3.5 flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-[#FAF7F2] border border-[#E8E2D9] flex items-center justify-center text-[#D97757]">
+                <div className="w-9 h-9 rounded-xl bg-cream border border-line flex items-center justify-center text-terra">
                   <PawPrint className="w-4 h-4" />
                 </div>
                 <div>
-                  <p className="text-sm font-semibold text-[#2F2E2C]">
-                    Mascotas
-                  </p>
-                  <p className="text-xs text-[#6E6A63]">
-                    Perrarina, gatarina, arena y cuidados de tus peludos.
+                  <p className="text-sm font-semibold text-ink">Mascotas</p>
+                  <p className="text-xs text-muted">
+                    Perrarina, gatarina y cuidados de tus mascotas.
                   </p>
                 </div>
               </div>
@@ -265,7 +559,7 @@ export default function ConfiguracionPage() {
                 aria-checked={activarMascotas}
                 onClick={() => setActivarMascotas((v) => !v)}
                 className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
-                  activarMascotas ? 'bg-[#5C7C5E]' : 'bg-[#D8D1C7]'
+                  activarMascotas ? 'bg-sage' : 'bg-line-strong'
                 }`}
               >
                 <span
@@ -278,25 +572,23 @@ export default function ConfiguracionPage() {
           </div>
         </section>
 
-        {/* Tasa de cambio referencial */}
-        <section className="bg-white rounded-2xl border border-[#E8E2D9] p-5 sm:p-6 space-y-3">
+        <section className="bg-surface rounded-2xl border border-line p-5 sm:p-6 space-y-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#FDF2EE] flex items-center justify-center text-[#D97757]">
+            <div className="w-9 h-9 rounded-xl bg-terra-soft flex items-center justify-center text-terra">
               <DollarSign className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-base font-semibold text-[#2F2E2C]">
+              <h2 className="text-base font-semibold text-ink">
                 Tasa de cambio referencial (Bs / USD)
               </h2>
-              <p className="text-xs text-[#6E6A63]">
-                Se usa para mostrarte tus presupuestos y gastos también en
-                bolívares.
+              <p className="text-xs text-muted">
+                Convierte tus presupuestos y gastos familiares a bolívares.
               </p>
             </div>
           </div>
 
           <div className="relative max-w-xs">
-            <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-[#6E6A63]">
+            <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-muted">
               Bs
             </span>
             <input
@@ -305,9 +597,9 @@ export default function ConfiguracionPage() {
               min="0.01"
               value={tasaCambio}
               onChange={(e) => setTasaCambio(e.target.value)}
-              className="w-full pl-11 pr-16 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#E8E2D9] text-sm font-semibold text-[#2F2E2C] focus:outline-none focus:border-[#5C7C5E] focus:bg-white transition-colors"
+              className="w-full pl-11 pr-16 py-2.5 rounded-xl bg-cream border border-line text-sm font-semibold font-tech text-ink focus:outline-none focus:border-sage focus:bg-surface transition-colors"
             />
-            <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-[#6E6A63]">
+            <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-muted">
               por 1 USD
             </span>
           </div>
@@ -317,7 +609,7 @@ export default function ConfiguracionPage() {
           <button
             type="submit"
             disabled={saving}
-            className="w-full sm:w-auto px-6 py-3 rounded-xl bg-[#D97757] hover:bg-[#C26344] text-white text-sm font-semibold shadow-sm transition-colors disabled:opacity-60"
+            className="w-full sm:w-auto px-6 py-3 rounded-xl bg-terra hover:bg-terra-dark text-white text-sm font-semibold shadow-sm transition-colors disabled:opacity-60"
           >
             {saving ? 'Guardando cambios...' : 'Guardar configuración'}
           </button>
