@@ -1,5 +1,7 @@
 export type CategoriaProducto = 'ALIMENTOS' | 'ASEO_LIMPIEZA' | 'MASCOTAS';
 
+export type CategoriaGasto = CategoriaProducto | 'MIXTO';
+
 export type UnidadMedida = 'KG' | 'G' | 'L' | 'ML' | 'UNIDAD' | 'PAQUETE';
 
 export type EstadoRapido = 'LLENO' | 'MEDIO' | 'BAJO';
@@ -7,6 +9,8 @@ export type EstadoRapido = 'LLENO' | 'MEDIO' | 'BAJO';
 export type DificultadReceta = 'BASICA' | 'INTERMEDIA' | 'ELABORADA';
 
 export type EpocaReceta = 'DIARIO' | 'NAVIDAD' | 'SEMANA_SANTA' | 'FAMILIAR';
+
+export type OrigenListaCompra = 'STOCK_BAJO' | 'RECETA' | 'MANUAL';
 
 export type EstadoDisponibilidadReceta =
   | 'LISTA_PARA_COCINAR'
@@ -72,7 +76,40 @@ export interface ListaCompraItemBasico {
   cantidadAComprar: number;
   precioEstimadoUnitario: number;
   comprado: boolean;
-  origen: 'STOCK_BAJO' | 'RECETA' | 'MANUAL';
+  origen: OrigenListaCompra;
+}
+
+export interface ListaCompraItemConProducto extends ListaCompraItemBasico {
+  producto: Producto;
+  subtotalEstimado: number;
+}
+
+export interface ListaComprasResponse {
+  monedaPrincipal: string;
+  tasaCambioReferencia: number;
+  totalItems: number;
+  presupuestoEstimadoTotal: number;
+  presupuestoEstimadoMonedaLocal: number;
+  categorias: Record<CategoriaProducto, ListaCompraItemConProducto[]>;
+}
+
+export interface AgregarItemListaPayload {
+  productoId: string;
+  cantidadAComprar: number;
+  precioEstimadoUnitario?: number;
+  origen?: OrigenListaCompra;
+}
+
+export interface ItemCompradoFinalizarPayload {
+  itemId: string;
+  precioRealUnitario?: number;
+  cantidadComprada?: number;
+}
+
+export interface FinalizarCompraResponse {
+  gasto: GastoRegistro;
+  itemsProcesados: number;
+  productosActualizados: Producto[];
 }
 
 export interface MutacionProductoResponse {
@@ -99,6 +136,21 @@ export interface Receta {
   porcionesBase: number;
   pasos: string[];
   ingredientes: RecetaIngrediente[];
+}
+
+export interface CrearRecetaPayload {
+  nombre: string;
+  descripcion: string;
+  dificultad: DificultadReceta;
+  epoca: EpocaReceta;
+  porcionesBase: number;
+  pasos: string[];
+  ingredientes: Array<{
+    productoId?: string | null;
+    nombreIngrediente: string;
+    cantidadRequerida: number;
+    unidad: UnidadMedida;
+  }>;
 }
 
 export interface DetalleIngredienteEvaluado {
@@ -139,6 +191,53 @@ export interface SugerenciasRecetasResponse {
   sugerencias: SugerenciaReceta[];
 }
 
+export interface CocinarRecetaResponse {
+  recetaId: string;
+  recetaNombre: string;
+  personas: number;
+  descuentos: Array<{
+    productoId: string;
+    nombre: string;
+    cantidadDescontada: number;
+    unidadProducto: UnidadMedida;
+    stockAnterior: number;
+    stockNuevo: number;
+  }>;
+  alertasListaCompra: ListaCompraItemBasico[];
+  ingredientesNoDescontados: Array<{
+    nombreIngrediente: string;
+    motivo: string;
+  }>;
+}
+
+export interface AgregarFaltantesRecetaResponse {
+  recetaId?: string;
+  recetaNombre?: string;
+  personas?: number;
+  mensaje?: string;
+  itemsAgregados: ListaCompraItemBasico[];
+  ingredientesSinProductoEnInventario: string[];
+}
+
+export interface DetalleProductoGasto {
+  productoId?: string;
+  nombre: string;
+  categoria: CategoriaProducto;
+  cantidad: number;
+  unidad: string;
+  precioUnitario: number;
+  subtotal: number;
+}
+
+export interface GastoRegistro {
+  id: string;
+  hogarId: string;
+  fecha: string;
+  montoTotal: number;
+  categoria: CategoriaGasto;
+  detalle: DetalleProductoGasto[];
+}
+
 export interface GastosMesResponse {
   anio: number;
   mes: number;
@@ -148,10 +247,5 @@ export interface GastosMesResponse {
   totalMesMonedaLocal: number;
   totalesPorCategoria: Record<CategoriaProducto, number>;
   cantidadRegistros: number;
-  gastos: Array<{
-    id: string;
-    fecha: string;
-    montoTotal: number;
-    categoria: string;
-  }>;
+  gastos: GastoRegistro[];
 }

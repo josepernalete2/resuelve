@@ -1,12 +1,21 @@
 import type {
   ActualizarHogarPayload,
+  AgregarFaltantesRecetaResponse,
+  AgregarItemListaPayload,
   AjustarProductoPayload,
   CategoriaProducto,
+  CocinarRecetaResponse,
   CrearProductoPayload,
+  CrearRecetaPayload,
+  FinalizarCompraResponse,
   GastosMesResponse,
   Hogar,
+  ItemCompradoFinalizarPayload,
+  ListaCompraItemConProducto,
+  ListaComprasResponse,
   MutacionProductoResponse,
   Producto,
+  Receta,
   SugerenciasRecetasResponse,
 } from '../types/api';
 
@@ -66,12 +75,62 @@ export const api = {
       method: 'DELETE',
     }),
 
-  // Recetas (sugerencias mecánicas para el Dashboard)
+  // Recetas
   getSugerenciasRecetas: (personas?: number) => {
     const qs = personas ? `?personas=${personas}` : '';
     return request<SugerenciasRecetasResponse>(`/recetas/sugerencias${qs}`);
   },
+  crearReceta: (payload: CrearRecetaPayload) =>
+    request<Receta>('/recetas', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  cocinarReceta: (id: string, personas: number) =>
+    request<CocinarRecetaResponse>(`/recetas/${id}/cocinar`, {
+      method: 'POST',
+      body: JSON.stringify({ personas }),
+    }),
 
-  // Gastos del mes actual
-  getGastosMes: () => request<GastosMesResponse>('/gastos'),
+  // Lista de Compras
+  getListaCompras: () => request<ListaComprasResponse>('/lista-compras'),
+  agregarItemLista: (payload: AgregarItemListaPayload) =>
+    request<ListaCompraItemConProducto>('/lista-compras', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  agregarFaltantesReceta: (recetaId: string, personas: number) =>
+    request<AgregarFaltantesRecetaResponse>('/lista-compras', {
+      method: 'POST',
+      body: JSON.stringify({ recetaId, personas }),
+    }),
+  actualizarItemLista: (
+    id: string,
+    payload: {
+      cantidadAComprar?: number;
+      precioEstimadoUnitario?: number;
+      comprado?: boolean;
+    },
+  ) =>
+    request<ListaCompraItemConProducto>(`/lista-compras/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  eliminarItemLista: (id: string) =>
+    request<void>(`/lista-compras/${id}`, {
+      method: 'DELETE',
+    }),
+  finalizarCompra: (items: ItemCompradoFinalizarPayload[]) =>
+    request<FinalizarCompraResponse>('/lista-compras/finalizar', {
+      method: 'POST',
+      body: JSON.stringify({ items }),
+    }),
+
+  // Gastos
+  getGastosMes: (anio?: number, mes?: number) => {
+    const params = new URLSearchParams();
+    if (anio !== undefined) params.set('anio', String(anio));
+    if (mes !== undefined) params.set('mes', String(mes));
+    const qs = params.toString();
+    return request<GastosMesResponse>(`/gastos${qs ? `?${qs}` : ''}`);
+  },
 };
