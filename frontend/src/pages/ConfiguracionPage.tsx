@@ -1,4 +1,6 @@
 import {
+  Bell,
+  BellOff,
   Check,
   Copy,
   Crown,
@@ -8,6 +10,7 @@ import {
   Minus,
   PawPrint,
   Plus,
+  QrCode,
   RefreshCw,
   Share2,
   Sparkles,
@@ -15,8 +18,16 @@ import {
   UserPlus,
   Users,
 } from 'lucide-react';
+import QRCode from 'qrcode';
 import { useEffect, useState, type FormEvent } from 'react';
+import { useAuth } from '../context/AuthContext';
 import { useHogar } from '../context/HogarContext';
+import {
+  activarNotificacionesPush,
+  desactivarNotificacionesPush,
+  obtenerSuscripcionActiva,
+  soportaPushEnNavegador,
+} from '../utils/pwa';
 
 const PRESETS_PERSONAS = [1, 2, 4, 6, 8];
 const AVATARES = ['👑', '🧑', '👩', '👨', '👵', '👴', '👧', '👦'];
@@ -42,9 +53,14 @@ export default function ConfiguracionPage() {
   const [activarMascotas, setActivarMascotas] = useState(false);
   const [tasaCambio, setTasaCambio] = useState('1');
 
+  const { user } = useAuth();
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
   const [copiado, setCopiado] = useState(false);
+  const [mostrarQr, setMostrarQr] = useState(false);
+  const [qrDataUrl, setQrDataUrl] = useState('');
+  const [pushActivo, setPushActivo] = useState(false);
+  const [cambiandoPush, setCambiandoPush] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Nuevo familiar independiente
@@ -68,6 +84,46 @@ export default function ConfiguracionPage() {
   const enlaceInvitacion = codigoInvitacion
     ? `${window.location.origin}/unirse/${codigoInvitacion}`
     : '';
+
+  useEffect(() => {
+    void obtenerSuscripcionActiva().then((sub) => setPushActivo(!!sub));
+  }, []);
+
+  useEffect(() => {
+    if (!mostrarQr || !enlaceInvitacion) return;
+    QRCode.toDataURL(enlaceInvitacion, {
+      width: 220,
+      margin: 2,
+      color: { dark: '#2F2E2C', light: '#FAF7F2' },
+    })
+      .then((url) => setQrDataUrl(url))
+      .catch(() => setQrDataUrl(''));
+  }, [mostrarQr, enlaceInvitacion]);
+
+  async function toggleNotificaciones() {
+    try {
+      setCambiandoPush(true);
+      setError(null);
+      if (pushActivo) {
+        await desactivarNotificacionesPush();
+        setPushActivo(false);
+      } else {
+        await activarNotificacionesPush({
+          miembroId: miembroActivo?.id ?? null,
+          authUserId: user?.id ?? null,
+        });
+        setPushActivo(true);
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudieron configurar los avisos en este dispositivo.',
+      );
+    } finally {
+      setCambiandoPush(false);
+    }
+  }
 
   async function copiarEnlace() {
     if (!enlaceInvitacion) return;
@@ -258,8 +314,30 @@ export default function ConfiguracionPage() {
               <Share2 className="w-3.5 h-3.5" />
               WhatsApp
             </button>
+
+            <button
+              type="button"
+              onClick={() => setMostrarQr((v) => !v)}
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-surface border border-line hover:border-sage text-xs font-semibold text-ink transition-colors"
+            >
+              <QrCode className="w-3.5 h-3.5" />
+              QR
+            </button>
           </div>
         </div>
+
+        {mostrarQr && qrDataUrl && (
+          <div className="p-4 rounded-2xl bg-surface border border-line flex flex-col items-center gap-2">
+            <img
+              src={qrDataUrl}
+              alt="Código QR familiar"
+              className="w-44 h-44 rounded-xl border border-line"
+            />
+            <span className="text-xs text-muted">
+              Escanea con la cámara para unirte al hogar sin escribir nada
+            </span>
+          </div>
+        )}
 
         {/* Lista de usuarios familiares */}
         <div className="space-y-3 pt-2 border-t border-line">
@@ -405,6 +483,47 @@ export default function ConfiguracionPage() {
           </ul>
         </div>
       </section>
+
+      {/* SECCIÓN NOTIFICACIONES PUSH EN ESTE DISPOSITIVO */}
+      {soportaPushEnNavegador() && (
+        <section className="bg-surface rounded-2xl border border-line p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-sage-soft text-sage flex items-center justify-center shrink-0">
+              {pushActivo ? (
+                <Bell className="w-5 h-5" />
+              ) : (
+                <BellOff className="w-5 h-5" />
+              )}
+            </div>
+            <div>
+              <h2 className="text-base font-semibold text-ink">
+                Avisos en tu teléfono
+              </h2>
+              <p className="text-xs text-muted">
+                Recibe alertas cuando quede poco de algo o alguien anote en la
+                lista de compras.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            disabled={cambiandoPush}
+            onClick={() => void toggleNotificaciones()}
+            className={`px-4 py-2.5 rounded-xl text-xs font-semibold transition-colors shrink-0 ${
+              pushActivo
+                ? 'bg-sage-soft text-sage border border-sage/30'
+                : 'bg-sage hover:bg-sage-dark text-white'
+            }`}
+          >
+            {cambiandoPush
+              ? 'Configurando...'
+              : pushActivo
+                ? 'Avisos activos (Desactivar)'
+                : 'Activar avisos'}
+          </button>
+        </section>
+      )}
 
       {/* SECCIÓN 2: AJUSTES GENERALES DEL HOGAR */}
       <form onSubmit={handleSubmit} className="space-y-5">

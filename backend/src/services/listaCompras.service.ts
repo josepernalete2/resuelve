@@ -9,6 +9,7 @@ import { prisma } from '../lib/prisma';
 import { AppError } from '../utils/errors';
 import { convertirCantidad, redondear } from '../utils/units';
 import { obtenerHogarActual } from './hogar.service';
+import { dispararPushAHogar } from './notificaciones.service';
 import { evaluarRecetaContraInventario } from './recetas.service';
 
 export interface AgregarItemListaInput {
@@ -122,7 +123,7 @@ export async function agregarItemLista(input: AgregarItemListaInput) {
   });
 
   if (existente) {
-    return prisma.listaCompraItem.update({
+    const actualizado = await prisma.listaCompraItem.update({
       where: { id: existente.id },
       data: {
         cantidadAComprar: redondear(
@@ -140,9 +141,21 @@ export async function agregarItemLista(input: AgregarItemListaInput) {
         reportadoPor: { select: { id: true, nombre: true, avatarEmoji: true } },
       },
     });
+
+    const autor = actualizado.reportadoPor
+      ? `${actualizado.reportadoPor.avatarEmoji} ${actualizado.reportadoPor.nombre}`
+      : 'Un familiar';
+    dispararPushAHogar(hogar.id, {
+      title: '🛒 Lista de compras actualizada',
+      body: `${autor} sumó ${producto.nombre} a la hoja de compras.`,
+      url: '/compras',
+      tag: `compras-${producto.id}`,
+    });
+
+    return actualizado;
   }
 
-  return prisma.listaCompraItem.create({
+  const creado = await prisma.listaCompraItem.create({
     data: {
       hogarId: hogar.id,
       productoId: producto.id,
@@ -158,6 +171,18 @@ export async function agregarItemLista(input: AgregarItemListaInput) {
       reportadoPor: { select: { id: true, nombre: true, avatarEmoji: true } },
     },
   });
+
+  const autor = creado.reportadoPor
+    ? `${creado.reportadoPor.avatarEmoji} ${creado.reportadoPor.nombre}`
+    : 'Un familiar';
+  dispararPushAHogar(hogar.id, {
+    title: '🛒 Nuevo en la lista de compras',
+    body: `${autor} anotó ${producto.nombre} (${creado.cantidadAComprar} ${producto.unidad.toLowerCase()}).`,
+    url: '/compras',
+    tag: `compras-${producto.id}`,
+  });
+
+  return creado;
 }
 
 export async function agregarFaltantesDeReceta(
@@ -173,8 +198,11 @@ export async function agregarFaltantesDeReceta(
   }
 
   const [receta, productosComestibles] = await Promise.all([
-    prisma.receta.findUnique({
-      where: { id: recetaId },
+    prisma.receta.findFirst({
+      where: {
+        id: recetaId,
+        OR: [{ hogarId: hogar.id }, { hogarId: null }],
+      },
       include: { ingredientes: true },
     }),
     prisma.producto.findMany({
@@ -249,7 +277,10 @@ export async function actualizarItemLista(
     comprado?: boolean;
   },
 ) {
-  const existente = await prisma.listaCompraItem.findUnique({ where: { id } });
+  const hogar = await obtenerHogarActual();
+  const existente = await prisma.listaCompraItem.findFirst({
+    where: { id, hogarId: hogar.id },
+  });
   if (!existente) {
     throw new AppError(404, 'Ítem de lista de compras no encontrado.');
   }
@@ -283,7 +314,10 @@ export async function actualizarItemLista(
 }
 
 export async function eliminarItemLista(id: string): Promise<void> {
-  const existente = await prisma.listaCompraItem.findUnique({ where: { id } });
+  const hogar = await obtenerHogarActual();
+  const existente = await prisma.listaCompraItem.findFirst({
+    where: { id, hogarId: hogar.id },
+  });
   if (!existente) {
     throw new AppError(404, 'Ítem de lista de compras no encontrado.');
   }

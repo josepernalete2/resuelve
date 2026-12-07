@@ -84,6 +84,7 @@ model Hogar {
   recetas              Receta[]
   listaCompraItems     ListaCompraItem[]
   gastos               Gasto[]
+  pushSubscriptions    PushSubscription[]
 
   @@map("hogares")
 }
@@ -104,6 +105,7 @@ model MiembroHogar {
   hogar             Hogar             @relation(fields: [hogarId], references: [id], onDelete: Cascade)
   itemsReportados   ListaCompraItem[] @relation("ItemsReportadosPorMiembro")
   gastosPagados     Gasto[]           @relation("GastosPagadosPorMiembro")
+  pushSubscriptions PushSubscription[]
 
   @@index([hogarId])
   @@index([authUserId])
@@ -123,6 +125,7 @@ model Producto {
   ultimoPrecioUnitario Float               @default(0)
   densidad             Float?              @default(1.0)
   aliases              String[]            @default([])
+  imagenUrl            String?
   updatedAt            DateTime            @updatedAt
 
   hogar                Hogar               @relation(fields: [hogarId], references: [id], onDelete: Cascade)
@@ -144,6 +147,7 @@ model Receta {
   epoca              EpocaReceta
   porcionesBase      Int
   pasos              String[]
+  imagenUrl          String?
   caloriasPorPorcion Int?
   proteinas          Float?
   carbos             Float?
@@ -216,4 +220,24 @@ model Gasto {
   @@index([hogarId, categoria])
   @@index([pagadoPorId])
   @@map("gastos")
+}
+
+model PushSubscription {
+  id         String        @id @default(uuid())
+  hogarId    String
+  miembroId  String?
+  authUserId String?
+  endpoint   String        @unique
+  p256dh     String
+  auth       String
+  userAgent  String?
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  hogar      Hogar         @relation(fields: [hogarId], references: [id], onDelete: Cascade)
+  miembro    MiembroHogar? @relation(fields: [miembroId], references: [id], onDelete: SetNull)
+
+  @@index([hogarId])
+  @@index([miembroId])
+  @@map("push_subscriptions")
 }

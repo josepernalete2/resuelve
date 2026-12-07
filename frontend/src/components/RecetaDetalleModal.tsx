@@ -15,6 +15,7 @@ import type {
   CocinarRecetaResponse,
   SugerenciaReceta,
 } from '../types/api';
+import { obtenerFotoReceta, obtenerSvgRespaldo } from '../utils/visual';
 
 interface Props {
   sugerencia: SugerenciaReceta;
@@ -148,6 +149,27 @@ export default function RecetaDetalleModal({
         transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
         className="bg-cream w-full sm:max-w-2xl rounded-t-3xl sm:rounded-3xl border border-line shadow-2xl max-h-[92vh] flex flex-col overflow-hidden"
       >
+        {/* Foto superior del plato con fallback garantizado */}
+        <div className="relative h-44 sm:h-52 w-full bg-cream shrink-0 overflow-hidden">
+          <img
+            src={obtenerFotoReceta(receta.nombre, receta.imagenUrl)}
+            alt={receta.nombre}
+            onError={(ev) => {
+              ev.currentTarget.onerror = null;
+              ev.currentTarget.src = obtenerSvgRespaldo(receta.nombre);
+            }}
+            className="w-full h-full object-cover"
+          />
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Cerrar receta"
+            className="absolute top-3 right-3 p-2 rounded-full bg-black/55 text-white hover:bg-black/75 transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
         {/* Cabecera */}
         <div className="bg-surface border-b border-line px-5 sm:px-6 py-4 flex items-start justify-between gap-4">
           <div className="space-y-1">

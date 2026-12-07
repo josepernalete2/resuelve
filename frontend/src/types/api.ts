@@ -97,6 +97,7 @@ export interface Producto {
   ultimoPrecioUnitario: number;
   densidad: number | null;
   aliases: string[];
+  imagenUrl: string | null;
   updatedAt: string;
 }
 
@@ -111,6 +112,7 @@ export interface CrearProductoPayload {
   ultimoPrecioUnitario?: number;
   densidad?: number | null;
   aliases?: string[];
+  imagenUrl?: string | null;
   reportadoPorId?: string | null;
 }
 
@@ -199,6 +201,7 @@ export interface Receta {
   epoca: EpocaReceta;
   porcionesBase: number;
   pasos: string[];
+  imagenUrl: string | null;
   ingredientes: RecetaIngrediente[];
 }
 
@@ -209,6 +212,7 @@ export interface CrearRecetaPayload {
   epoca: EpocaReceta;
   porcionesBase: number;
   pasos: string[];
+  imagenUrl?: string | null;
   ingredientes: Array<{
     productoId?: string | null;
     nombreIngrediente: string;
@@ -340,6 +344,7 @@ export interface DiagnosticoAgenteResponse {
   recetasListas: Array<{
     id: string;
     nombre: string;
+    imagenUrl?: string;
     dificultad: DificultadReceta;
     porcionesSolicitadas: number;
   }>;
@@ -367,8 +372,38 @@ export interface DiagnosticoAgenteResponse {
   };
 }
 
+export type EstadoIngredientesAgente = 'tienes_todo' | 'faltan_pocos';
+
+export interface RecetaSugeridaAgente {
+  recetaId: string | null;
+  titulo: string;
+  imagenUrl: string;
+  tiempoEstimado: string;
+  estadoIngredientes: EstadoIngredientesAgente;
+  ingredientesFaltantes: string[];
+  resumen: string;
+}
+
+export interface ItemPropuestaDespensa {
+  accion: 'SUMAR_EXISTENTE' | 'CREAR_NUEVO';
+  productoId: string | null;
+  nombre: string;
+  categoria: CategoriaProducto;
+  cantidad: number;
+  unidad: UnidadMedida;
+  stockActual: number;
+  stockNuevo: number;
+}
+
+export interface PropuestaActualizacionDespensa {
+  tituloConfirmacion: string;
+  items: ItemPropuestaDespensa[];
+}
+
 export interface RespuestaChatAgente {
   respuesta: string;
+  recetasSugeridas: RecetaSugeridaAgente[];
+  propuestaDespensa?: PropuestaActualizacionDespensa | null;
   tarjetas?: Array<{
     titulo: string;
     subtitulo: string;
@@ -376,4 +411,30 @@ export interface RespuestaChatAgente {
     rutaDestino?: string;
   }>;
   sugerenciasPregunta: string[];
+}
+
+export interface ConfirmarDespensaResponse {
+  actualizadosCount: number;
+  productos: Producto[];
+}
+
+export interface SuscripcionPushPayload {
+  endpoint: string;
+  keys: {
+    p256dh: string;
+    auth: string;
+  };
+  miembroId?: string | null;
+  authUserId?: string | null;
+}
+
+export interface SubirImagenPayload {
+  base64: string;
+  mimeType: string;
+  carpeta: 'recetas' | 'productos';
+}
+
+export interface SubirImagenResponse {
+  url: string;
+  proveedor: 'supabase' | 'local';
 }

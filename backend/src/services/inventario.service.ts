@@ -11,6 +11,7 @@ import { prisma } from '../lib/prisma';
 import { AppError } from '../utils/errors';
 import { redondear } from '../utils/units';
 import { obtenerHogarActual } from './hogar.service';
+import { dispararPushAHogar } from './notificaciones.service';
 
 export type PrismaTx = Prisma.TransactionClient | typeof prisma;
 
@@ -25,6 +26,7 @@ export interface CrearProductoInput {
   ultimoPrecioUnitario?: number;
   densidad?: number | null;
   aliases?: string[];
+  imagenUrl?: string | null;
   reportadoPorId?: string | null;
 }
 
@@ -39,6 +41,7 @@ export interface ActualizarProductoInput {
   ultimoPrecioUnitario?: number;
   densidad?: number | null;
   aliases?: string[];
+  imagenUrl?: string | null;
   reportadoPorId?: string | null;
 }
 
@@ -105,7 +108,7 @@ export async function verificarYAgregarStockBajo(
         ? redondear(producto.stockMinimo, 3)
         : 1;
 
-  return tx.listaCompraItem.create({
+  const creado = await tx.listaCompraItem.create({
     data: {
       hogarId: producto.hogarId,
       productoId: producto.id,
@@ -116,6 +119,18 @@ export async function verificarYAgregarStockBajo(
       origen: OrigenListaCompra.STOCK_BAJO,
     },
   });
+
+  const agotado = producto.cantidadActual <= 0;
+  dispararPushAHogar(producto.hogarId, {
+    title: agotado ? '🔴 Se acabó en casa' : '🟠 Queda poco en la despensa',
+    body: agotado
+      ? `Se acabó ${producto.nombre}. Ya lo anotamos en la lista de compras.`
+      : `Queda poco de ${producto.nombre}. Se agregó a la lista de compras.`,
+    url: '/despensa',
+    tag: `stock-bajo-${producto.id}`,
+  });
+
+  return creado;
 }
 
 export async function listarProductos(
@@ -133,7 +148,10 @@ export async function listarProductos(
 }
 
 export async function obtenerProductoPorId(id: string): Promise<Producto> {
-  const producto = await prisma.producto.findUnique({ where: { id } });
+  const hogar = await obtenerHogarActual();
+  const producto = await prisma.producto.findFirst({
+    where: { id, hogarId: hogar.id },
+  });
   if (!producto) {
     throw new AppError(404, 'Producto no encontrado.');
   }
@@ -199,6 +217,7 @@ export async function crearProducto(
             }
           : {}),
         aliases: normalizarAliases(input.aliases),
+        imagenUrl: input.imagenUrl?.trim() || null,
       },
     });
 
@@ -286,6 +305,9 @@ export async function actualizarProducto(
           : {}),
         ...(input.aliases !== undefined
           ? { aliases: normalizarAliases(input.aliases) }
+          : {}),
+        ...(input.imagenUrl !== undefined
+          ? { imagenUrl: input.imagenUrl ? input.imagenUrl.trim() : null }
           : {}),
       },
     });

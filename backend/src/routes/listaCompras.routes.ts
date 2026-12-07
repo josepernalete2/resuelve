@@ -1,5 +1,9 @@
 import { Router } from 'express';
 import {
+  requireAuth,
+  requireHogarAccess,
+} from '../middleware/auth.middleware';
+import {
   actualizarItemLista,
   agregarFaltantesDeReceta,
   agregarItemLista,
@@ -10,6 +14,7 @@ import {
 import { AppError, asyncHandler } from '../utils/errors';
 
 const router = Router();
+router.use(requireAuth, requireHogarAccess);
 
 router.get(
   '/',

@@ -163,7 +163,10 @@ export async function actualizarMiembroFamilia(
   id: string,
   input: ActualizarMiembroInput,
 ): Promise<MiembroHogar> {
-  const existente = await prisma.miembroHogar.findUnique({ where: { id } });
+  const hogar = await obtenerHogarActual();
+  const existente = await prisma.miembroHogar.findFirst({
+    where: { id, hogarId: hogar.id },
+  });
   if (!existente) {
     throw new AppError(404, 'Miembro de la familia no encontrado.');
   }
@@ -193,7 +196,10 @@ export async function actualizarMiembroFamilia(
 }
 
 export async function eliminarMiembroFamilia(id: string): Promise<void> {
-  const existente = await prisma.miembroHogar.findUnique({ where: { id } });
+  const hogar = await obtenerHogarActual();
+  const existente = await prisma.miembroHogar.findFirst({
+    where: { id, hogarId: hogar.id },
+  });
   if (!existente) {
     throw new AppError(404, 'Miembro de la familia no encontrado.');
   }

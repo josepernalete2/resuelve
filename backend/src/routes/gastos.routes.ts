@@ -1,8 +1,13 @@
 import { Router } from 'express';
+import {
+  requireAuth,
+  requireHogarAccess,
+} from '../middleware/auth.middleware';
 import { obtenerGastosMes } from '../services/gastos.service';
 import { AppError, asyncHandler } from '../utils/errors';
 
 const router = Router();
+router.use(requireAuth, requireHogarAccess);
 
 router.get(
   '/',

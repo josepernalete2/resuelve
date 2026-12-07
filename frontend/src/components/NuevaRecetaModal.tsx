@@ -7,6 +7,7 @@ import type {
   Producto,
   UnidadMedida,
 } from '../types/api';
+import SelectorImagenCampo from './SelectorImagenCampo';
 
 interface Props {
   productosComestibles: Producto[];
@@ -33,6 +34,7 @@ export default function NuevaRecetaModal({
   const [dificultad, setDificultad] = useState<DificultadReceta>('BASICA');
   const [epoca, setEpoca] = useState<EpocaReceta>('DIARIO');
   const [porcionesBase, setPorcionesBase] = useState('4');
+  const [imagenUrl, setImagenUrl] = useState('');
   const [ingredientes, setIngredientes] = useState<FilaIngrediente[]>([
     {
       productoId: productosComestibles[0]?.id ?? '',
@@ -126,6 +128,7 @@ export default function NuevaRecetaModal({
         epoca,
         porcionesBase: porciones,
         pasos: pasosLimpios,
+        imagenUrl: imagenUrl.trim() || null,
         ingredientes: ingredientesLimpios,
       });
       onClose();
@@ -205,6 +208,13 @@ export default function NuevaRecetaModal({
                 className="w-full px-3.5 py-2.5 rounded-xl bg-cream border border-line text-sm focus:outline-none focus:border-sage focus:bg-surface"
               />
             </div>
+
+            <SelectorImagenCampo
+              valor={imagenUrl}
+              onChange={setImagenUrl}
+              carpeta="recetas"
+              etiqueta="Foto del plato (opcional)"
+            />
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>

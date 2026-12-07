@@ -11,6 +11,7 @@ import NuevaRecetaModal from '../components/NuevaRecetaModal';
 import RecetaDetalleModal from '../components/RecetaDetalleModal';
 import { useHogar } from '../context/HogarContext';
 import { api } from '../services/api';
+import { obtenerFotoReceta, obtenerSvgRespaldo } from '../utils/visual';
 import type {
   CrearRecetaPayload,
   DificultadReceta,
@@ -170,48 +171,63 @@ export default function RecetasPage() {
         key={sug.receta.id}
         type="button"
         onClick={() => setRecetaSeleccionadaId(sug.receta.id)}
-        className="text-left bg-surface rounded-2xl border border-line hover:border-sage/60 p-5 flex flex-col justify-between gap-4 transition-all hover:shadow-sm"
+        className="text-left bg-surface rounded-3xl border border-line hover:border-sage/60 overflow-hidden flex flex-col justify-between transition-all hover:shadow-sm"
       >
-        <div className="space-y-2.5 w-full">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <span
-              className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full ${
-                lista
-                  ? 'bg-sage-soft text-sage'
-                  : 'bg-terra-soft text-terra'
-              }`}
-            >
-              {lista ? (
-                <>
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  Lista para cocinar hoy
-                </>
-              ) : (
-                <>
-                  <AlertCircle className="w-3.5 h-3.5" />
-                  Te falta{sug.ingredientesFaltantesCount === 1 ? '' : 'n'}{' '}
-                  {sug.ingredientesFaltantesCount}
-                </>
-              )}
-            </span>
-
-            <span className="text-[11px] text-muted">
-              {ETIQUETA_DIFICULTAD[sug.receta.dificultad]} ·{' '}
-              {ETIQUETA_EPOCA[sug.receta.epoca]}
-            </span>
+        <div className="w-full">
+          <div className="relative h-40 w-full bg-cream overflow-hidden">
+            <img
+              src={obtenerFotoReceta(sug.receta.nombre, sug.receta.imagenUrl)}
+              alt={sug.receta.nombre}
+              loading="lazy"
+              onError={(ev) => {
+                ev.currentTarget.onerror = null;
+                ev.currentTarget.src = obtenerSvgRespaldo(sug.receta.nombre);
+              }}
+              className="w-full h-full object-cover"
+            />
           </div>
 
-          <div>
-            <h3 className="text-lg font-semibold text-ink">
-              {sug.receta.nombre}
-            </h3>
-            <p className="text-xs text-muted line-clamp-2 mt-1">
-              {sug.receta.descripcion}
-            </p>
+          <div className="p-5 pb-3 space-y-2.5">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span
+                className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full ${
+                  lista
+                    ? 'bg-sage-soft text-sage'
+                    : 'bg-terra-soft text-terra'
+                }`}
+              >
+                {lista ? (
+                  <>
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    Lista para cocinar hoy
+                  </>
+                ) : (
+                  <>
+                    <AlertCircle className="w-3.5 h-3.5" />
+                    Te falta{sug.ingredientesFaltantesCount === 1 ? '' : 'n'}{' '}
+                    {sug.ingredientesFaltantesCount}
+                  </>
+                )}
+              </span>
+
+              <span className="text-[11px] text-muted">
+                {ETIQUETA_DIFICULTAD[sug.receta.dificultad]} ·{' '}
+                {ETIQUETA_EPOCA[sug.receta.epoca]}
+              </span>
+            </div>
+
+            <div>
+              <h3 className="text-lg font-semibold text-ink">
+                {sug.receta.nombre}
+              </h3>
+              <p className="text-xs text-muted line-clamp-2 mt-1">
+                {sug.receta.descripcion}
+              </p>
+            </div>
           </div>
         </div>
 
-        <div className="w-full space-y-2 pt-3 border-t border-line">
+        <div className="w-full px-5 pb-5 space-y-2 pt-3 border-t border-line">
           <div className="flex items-center justify-between text-xs">
             <span className="text-muted">
               {sug.ingredientesDisponibles}/{sug.totalIngredientes} ingredientes

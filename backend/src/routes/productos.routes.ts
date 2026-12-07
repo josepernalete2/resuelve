@@ -1,6 +1,10 @@
 import { CategoriaProducto } from '@prisma/client';
 import { Router } from 'express';
 import {
+  requireAuth,
+  requireHogarAccess,
+} from '../middleware/auth.middleware';
+import {
   actualizarProducto,
   ajustarProducto,
   crearProducto,
@@ -11,6 +15,7 @@ import {
 import { AppError, asyncHandler } from '../utils/errors';
 
 const router = Router();
+router.use(requireAuth, requireHogarAccess);
 
 router.get(
   '/',

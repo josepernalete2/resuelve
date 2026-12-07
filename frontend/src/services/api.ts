@@ -1,3 +1,4 @@
+import { supabase } from '../lib/supabase';
 import type {
   ActualizarHogarPayload,
   AgregarFaltantesRecetaResponse,
@@ -5,6 +6,7 @@ import type {
   AjustarProductoPayload,
   CategoriaProducto,
   CocinarRecetaResponse,
+  ConfirmarDespensaResponse,
   CrearMiembroPayload,
   CrearProductoPayload,
   CrearRecetaPayload,
@@ -15,6 +17,7 @@ import type {
   Hogar,
   InvitacionInfoResponse,
   ItemCompradoFinalizarPayload,
+  ItemPropuestaDespensa,
   ListaCompraItemConProducto,
   ListaComprasResponse,
   MiembroHogar,
@@ -22,18 +25,48 @@ import type {
   Producto,
   Receta,
   RespuestaChatAgente,
+  SubirImagenPayload,
+  SubirImagenResponse,
   SugerenciasRecetasResponse,
+  SuscripcionPushPayload,
 } from '../types/api';
 
 const API_BASE = '/api';
 
+async function obtenerHeadersSeguridad(): Promise<Record<string, string>> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+
+  if (supabase) {
+    const { data } = await supabase.auth.getSession().catch(() => ({
+      data: { session: null },
+    }));
+    if (data.session?.access_token) {
+      headers.Authorization = `Bearer ${data.session.access_token}`;
+    }
+  }
+
+  try {
+    const miembroActivoId = localStorage.getItem('resuelve-miembro-activo-id');
+    if (miembroActivoId) {
+      headers['X-Miembro-Id'] = miembroActivoId;
+    }
+  } catch {
+    // ignorar si localStorage no está disponible
+  }
+
+  return headers;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const baseHeaders = await obtenerHeadersSeguridad();
   const response = await fetch(`${API_BASE}${path}`, {
+    ...init,
     headers: {
-      'Content-Type': 'application/json',
+      ...baseHeaders,
       ...(init?.headers ?? {}),
     },
-    ...init,
   });
 
   if (response.status === 204) {
@@ -195,6 +228,35 @@ export const api = {
     miembroId?: string | null;
   }) =>
     request<RespuestaChatAgente>('/agente/chat', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  confirmarPropuestaDespensa: (
+    items: ItemPropuestaDespensa[],
+    miembroId?: string | null,
+  ) =>
+    request<ConfirmarDespensaResponse>('/agente/confirmar-despensa', {
+      method: 'POST',
+      body: JSON.stringify({ items, miembroId }),
+    }),
+
+  // Web Push Notifications
+  getVapidPublicKey: () =>
+    request<{ publicKey: string }>('/notificaciones/vapid-public-key'),
+  suscribirPush: (payload: SuscripcionPushPayload) =>
+    request<{ id: string; ok: boolean }>('/notificaciones/suscribir', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  desuscribirPush: (endpoint: string) =>
+    request<{ ok: boolean }>('/notificaciones/desuscribir', {
+      method: 'POST',
+      body: JSON.stringify({ endpoint }),
+    }),
+
+  // Subida de imágenes optimizadas (Supabase Storage o fallback local)
+  subirImagen: (payload: SubirImagenPayload) =>
+    request<SubirImagenResponse>('/imagenes/subir', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),

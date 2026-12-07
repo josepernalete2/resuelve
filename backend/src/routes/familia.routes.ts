@@ -1,5 +1,9 @@
 import { Router } from 'express';
 import {
+  requireAuth,
+  requireHogarAccess,
+} from '../middleware/auth.middleware';
+import {
   actualizarMiembroFamilia,
   consultarInvitacionPorCodigo,
   crearMiembroFamilia,
@@ -11,6 +15,41 @@ import {
 import { asyncHandler } from '../utils/errors';
 
 const router = Router();
+
+// Consulta y aceptación de invitación por código secreto (antes de pertenecer al hogar):
+// nunca acepta hogarId del cliente; solo resuelve por el código único del Principal.
+router.get(
+  '/invitacion/:codigo',
+  asyncHandler(async (req, res) => {
+    const info = await consultarInvitacionPorCodigo(String(req.params.codigo));
+    res.json(info);
+  }),
+);
+
+router.post(
+  '/unirse',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const codigo = String(req.body?.codigo ?? '');
+    // Vincular siempre el authUserId real verificado por requireAuth si no es invitado
+    const authUserId =
+      req.authUser && !req.authUser.isGuest ? req.authUser.id : null;
+    const email =
+      req.authUser && !req.authUser.isGuest
+        ? req.authUser.email
+        : (req.body?.email ?? null);
+
+    const resultado = await unirseAHogarConCodigo(codigo, {
+      ...req.body,
+      authUserId,
+      email,
+    });
+    res.status(201).json(resultado);
+  }),
+);
+
+// Todas las demás rutas de gestión familiar exigen autenticación + pertenencia al hogar
+router.use(requireAuth, requireHogarAccess);
 
 router.get(
   '/',
@@ -52,23 +91,6 @@ router.post(
   asyncHandler(async (_req, res) => {
     const resultado = await regenerarEnlaceFamiliar();
     res.json(resultado);
-  }),
-);
-
-router.get(
-  '/invitacion/:codigo',
-  asyncHandler(async (req, res) => {
-    const info = await consultarInvitacionPorCodigo(String(req.params.codigo));
-    res.json(info);
-  }),
-);
-
-router.post(
-  '/unirse',
-  asyncHandler(async (req, res) => {
-    const codigo = String(req.body?.codigo ?? '');
-    const resultado = await unirseAHogarConCodigo(codigo, req.body);
-    res.status(201).json(resultado);
   }),
 );
 

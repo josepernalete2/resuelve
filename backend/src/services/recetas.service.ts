@@ -9,6 +9,7 @@ import {
 } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../utils/errors';
+import { resolverImagenReceta } from '../utils/imagenes';
 import {
   buscarMejorProductoParaIngrediente,
   sugerirSustitutosDeterministas,
@@ -42,6 +43,7 @@ export interface CrearRecetaInput {
   epoca: EpocaReceta;
   porcionesBase: number;
   pasos: string[];
+  imagenUrl?: string | null;
   caloriasPorPorcion?: number | null;
   proteinas?: number | null;
   carbos?: number | null;
@@ -114,7 +116,7 @@ export async function listarRecetas(filtros?: {
 }) {
   const hogar = await obtenerHogarActual();
 
-  return prisma.receta.findMany({
+  const recetas = await prisma.receta.findMany({
     where: {
       OR: [{ hogarId: hogar.id }, { hogarId: null }],
       ...(filtros?.dificultad ? { dificultad: filtros.dificultad } : {}),
@@ -127,11 +129,20 @@ export async function listarRecetas(filtros?: {
     },
     orderBy: { nombre: 'asc' },
   });
+
+  return recetas.map((r) => ({
+    ...r,
+    imagenUrl: resolverImagenReceta(r),
+  }));
 }
 
 export async function obtenerRecetaPorId(id: string) {
-  const receta = await prisma.receta.findUnique({
-    where: { id },
+  const hogar = await obtenerHogarActual();
+  const receta = await prisma.receta.findFirst({
+    where: {
+      id,
+      OR: [{ hogarId: hogar.id }, { hogarId: null }],
+    },
     include: {
       ingredientes: {
         include: { producto: true },
@@ -142,7 +153,10 @@ export async function obtenerRecetaPorId(id: string) {
   if (!receta) {
     throw new AppError(404, 'Receta no encontrada.');
   }
-  return receta;
+  return {
+    ...receta,
+    imagenUrl: resolverImagenReceta(receta),
+  };
 }
 
 export async function crearReceta(input: CrearRecetaInput) {
@@ -181,6 +195,7 @@ export async function crearReceta(input: CrearRecetaInput) {
       epoca: input.epoca,
       porcionesBase: input.porcionesBase,
       pasos: input.pasos.map((p) => p.trim()).filter(Boolean),
+      imagenUrl: input.imagenUrl?.trim() || null,
       caloriasPorPorcion: input.caloriasPorPorcion ?? null,
       proteinas: input.proteinas ?? null,
       carbos: input.carbos ?? null,
@@ -213,7 +228,14 @@ export async function crearReceta(input: CrearRecetaInput) {
 }
 
 export async function actualizarReceta(id: string, input: ActualizarRecetaInput) {
+  const hogar = await obtenerHogarActual();
   const actual = await obtenerRecetaPorId(id);
+  if (actual.hogarId !== hogar.id) {
+    throw new AppError(
+      403,
+      'No tienes permiso para modificar esta receta.',
+    );
+  }
 
   if (
     input.dificultad &&
@@ -289,6 +311,9 @@ export async function actualizarReceta(id: string, input: ActualizarRecetaInput)
       ...(input.pasos !== undefined
         ? { pasos: input.pasos.map((p) => p.trim()).filter(Boolean) }
         : {}),
+      ...(input.imagenUrl !== undefined
+        ? { imagenUrl: input.imagenUrl ? input.imagenUrl.trim() : null }
+        : {}),
       ...(input.caloriasPorPorcion !== undefined
         ? { caloriasPorPorcion: input.caloriasPorPorcion }
         : {}),
@@ -304,7 +329,14 @@ export async function actualizarReceta(id: string, input: ActualizarRecetaInput)
 }
 
 export async function eliminarReceta(id: string): Promise<void> {
-  await obtenerRecetaPorId(id);
+  const hogar = await obtenerHogarActual();
+  const actual = await obtenerRecetaPorId(id);
+  if (actual.hogarId !== hogar.id) {
+    throw new AppError(
+      403,
+      'No tienes permiso para eliminar esta receta.',
+    );
+  }
   await prisma.receta.delete({ where: { id } });
 }
 
@@ -422,7 +454,10 @@ export function evaluarRecetaContraInventario(
   }
 
   return {
-    receta,
+    receta: {
+      ...receta,
+      imagenUrl: resolverImagenReceta(receta),
+    },
     personasSolicitadas: personas,
     factorEscala: redondear(factorEscala, 3),
     estado,
@@ -513,8 +548,11 @@ export async function cocinarReceta(
   }
 
   return prisma.$transaction(async (tx) => {
-    const receta = await tx.receta.findUnique({
-      where: { id: recetaId },
+    const receta = await tx.receta.findFirst({
+      where: {
+        id: recetaId,
+        OR: [{ hogarId: hogar.id }, { hogarId: null }],
+      },
       include: { ingredientes: true },
     });
 

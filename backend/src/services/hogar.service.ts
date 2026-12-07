@@ -1,5 +1,6 @@
 import { Hogar } from '@prisma/client';
 import { prisma } from '../lib/prisma';
+import { obtenerContextoSeguridad } from '../lib/requestContext';
 import { AppError } from '../utils/errors';
 
 export interface ActualizarHogarInput {
@@ -11,7 +12,17 @@ export interface ActualizarHogarInput {
   tasaCambioReferencia?: number;
 }
 
+/**
+ * Obtiene el hogar verificado por el middleware `requireHogarAccess` en el
+ * contexto de la petición actual. Si se invoca desde un script interno sin
+ * request HTTP, cae al primer hogar registrado.
+ */
 export async function obtenerHogarActual(): Promise<Hogar> {
+  const ctx = obtenerContextoSeguridad();
+  if (ctx?.hogar) {
+    return ctx.hogar;
+  }
+
   const hogar = await prisma.hogar.findFirst({
     orderBy: { createdAt: 'asc' },
   });
@@ -40,11 +51,12 @@ export async function actualizarHogar(
   if (
     input.cantidadPersonasBase !== undefined &&
     (!Number.isInteger(input.cantidadPersonasBase) ||
-      input.cantidadPersonasBase < 1)
+      input.cantidadPersonasBase < 1 ||
+      input.cantidadPersonasBase > 100)
   ) {
     throw new AppError(
       400,
-      'cantidadPersonasBase debe ser un número entero mayor o igual a 1.',
+      'cantidadPersonasBase debe ser un número entero entre 1 y 100.',
     );
   }
 
@@ -74,7 +86,9 @@ export async function actualizarHogar(
   return prisma.hogar.update({
     where: { id: hogar.id },
     data: {
-      ...(input.nombre !== undefined ? { nombre: input.nombre.trim() } : {}),
+      ...(input.nombre !== undefined
+        ? { nombre: input.nombre.trim().slice(0, 80) }
+        : {}),
       ...(input.cantidadPersonasBase !== undefined
         ? { cantidadPersonasBase: input.cantidadPersonasBase }
         : {}),
@@ -85,7 +99,12 @@ export async function actualizarHogar(
         ? { activarMascotas: input.activarMascotas }
         : {}),
       ...(input.monedaPrincipal !== undefined
-        ? { monedaPrincipal: input.monedaPrincipal.trim().toUpperCase() }
+        ? {
+            monedaPrincipal: input.monedaPrincipal
+              .trim()
+              .toUpperCase()
+              .slice(0, 10),
+          }
         : {}),
       ...(input.tasaCambioReferencia !== undefined
         ? { tasaCambioReferencia: input.tasaCambioReferencia }

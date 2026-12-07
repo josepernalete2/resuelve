@@ -1,6 +1,10 @@
 import { DificultadReceta, EpocaReceta } from '@prisma/client';
 import { Router } from 'express';
 import {
+  requireAuth,
+  requireHogarAccess,
+} from '../middleware/auth.middleware';
+import {
   actualizarReceta,
   cocinarReceta,
   crearReceta,
@@ -12,6 +16,7 @@ import {
 import { AppError, asyncHandler } from '../utils/errors';
 
 const router = Router();
+router.use(requireAuth, requireHogarAccess);
 
 // Debe ir antes de /:id para evitar colisión de rutas
 router.get(
